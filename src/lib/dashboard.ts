@@ -288,10 +288,10 @@ export function noteHasAudio(note: BoardNoteLike): boolean {
   return !!(note.audio_url || note.audio_media_id);
 }
 
-export type DashboardAppView = "files" | "watch" | "contacts" | "messages" | "journal" | "flashcards";
+export type DashboardAppView = "files" | "watch" | "contacts" | "messages" | "journal" | "flashcards" | "account";
 
 export function parseAppView(value: unknown): DashboardAppView | null {
-  return value === "files" || value === "watch" || value === "contacts" || value === "messages" || value === "journal" || value === "flashcards" ? value : null;
+  return value === "files" || value === "watch" || value === "contacts" || value === "messages" || value === "journal" || value === "flashcards" || value === "account" ? value : null;
 }
 
 /** Notes carrying any media attachment (Drive-like file library). */

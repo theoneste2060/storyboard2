@@ -346,6 +346,47 @@ export async function deleteSession(token: string): Promise<void> {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(await sha256Hex(token));
 }
 
+/** Hash of a raw session token — the public id used to list/revoke sessions. */
+export async function sessionTokenHash(rawToken: string): Promise<string> {
+  return sha256Hex(rawToken);
+}
+
+export async function verifyUserPasswordById(userId: string, password: string): Promise<boolean> {
+  const db = await getDb();
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId);
+  if (!row) return false;
+  return verifyPassword(password, toStr(row['password_hash']));
+}
+
+export async function setUserPassword(userId: string, password: string): Promise<void> {
+  const db = await getDb();
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), userId);
+}
+
+export type SqliteSessionRow = { id: string; created_at: string; expires_at: string };
+
+export async function listSessions(userId: string): Promise<SqliteSessionRow[]> {
+  const db = await getDb();
+  const rows = db
+    .prepare('SELECT token_hash AS id, created_at, expires_at FROM sessions WHERE user_id = ? ORDER BY created_at DESC')
+    .all(userId);
+  return rows.map((r) => ({ id: toStr(r['id']), created_at: toStr(r['created_at']), expires_at: toStr(r['expires_at']) }));
+}
+
+/** Deletes one of the user's own sessions by its token-hash id. */
+export async function deleteSessionById(userId: string, tokenHash: string): Promise<boolean> {
+  const db = await getDb();
+  const result = db.prepare('DELETE FROM sessions WHERE token_hash = ? AND user_id = ?').run(tokenHash, userId);
+  return toNum(result.changes) > 0;
+}
+
+/** Signs out every session except the one keeping (raw token passed in). */
+export async function deleteOtherSessions(userId: string, keepRawToken: string): Promise<void> {
+  const db = await getDb();
+  const keepHash = await sha256Hex(keepRawToken);
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(userId, keepHash);
+}
+
 /* ---------- notes ---------- */
 
 /** node:sqlite builds vary in db.transaction() — explicit BEGIN/COMMIT is portable. */

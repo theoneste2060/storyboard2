@@ -107,3 +107,34 @@ it('cannot change a password with a session but no recovery link', async () => {
   expect((await post('reset-password', { password: '1'.repeat(12) })).status).toBe(400);
   expect(auth.updateUser).not.toHaveBeenCalled();
 });
+
+it('change-password verifies the current password before updating (Supabase mode)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } } });
+  auth.signInWithPassword.mockResolvedValue({ data: { user: null }, error: { message: 'bad credentials' } });
+  const wrong = await post('change-password', { current: 'nope-nope-1', pass: 'new-password-2' });
+  expect(wrong.status).toBe(401);
+  expect(auth.updateUser).not.toHaveBeenCalled();
+
+  auth.signInWithPassword.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } }, error: null });
+  auth.updateUser.mockResolvedValue({ data: { user: { id: 'owner' } }, error: null });
+  const ok = await post('change-password', { current: 'old-password-1', pass: 'new-password-2' });
+  expect(ok.status).toBe(200);
+  expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'theonestedev@gmail.com', password: 'old-password-1' });
+  expect(auth.updateUser).toHaveBeenCalledWith({ password: 'new-password-2' });
+});
+
+it('change-password rejects short or unchanged new passwords (Supabase mode)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } } });
+  expect((await post('change-password', { current: 'old-password-1', pass: 'short' })).status).toBe(400);
+  expect((await post('change-password', { current: 'old-password-1', pass: 'old-password-1' })).status).toBe(400);
+  expect(auth.updateUser).not.toHaveBeenCalled();
+});
+
+it('sessions list is empty in Supabase mode (session mgmt is SQLite-only)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } } });
+  const response = await storyboardApi(new Request('http://localhost:8080/api/auth/sessions'));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ data: 1, sessions: [], storage: 'supabase' });
+  const revoke = await post('revoke-session', { id: 'whatever' });
+  expect(revoke.status).toBe(501);
+});

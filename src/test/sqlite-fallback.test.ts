@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { storyboardApi } from '../lib/storyboard-api.server';
+import { recordField } from '../lib/dashboard';
 import {
   countUsers,
   createUser,
@@ -212,5 +213,87 @@ describe('SQLite fallback API', () => {
 
     const stranger = await storyboardApi(req(`/api/media/${mediaId}`, { cookie: otherCookie }));
     expect(stranger.status).toBe(404);
+  });
+});
+
+function sessionsOf(payload: unknown): { id: string; current: boolean }[] {
+  const raw = recordField(payload, 'sessions');
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    const id = recordField(item, 'id');
+    return typeof id === 'string' && id ? [{ id, current: recordField(item, 'current') === true }] : [];
+  });
+}
+
+describe('SQLite account security', () => {
+
+  it('changes password, revokes other sessions, and lists/revokes sessions', async () => {
+    const email = uniqEmail('acct');
+    const cookieA = await signup(email, 'first-password-1');
+    const loginB = await storyboardApi(
+      req('/api/auth/login', { method: 'POST', body: { email, pass: 'first-password-1' } }),
+    );
+    expect(loginB.status).toBe(200);
+    const cookieB = sessionCookieOf(loginB);
+
+    const change = (cookie: string | undefined, body: unknown) =>
+      storyboardApi(
+        req('/api/auth/change-password', cookie ? { method: 'POST', body, cookie } : { method: 'POST', body }),
+      );
+
+    expect((await change(undefined, { current: 'first-password-1', pass: 'second-password-2' })).status).toBe(401);
+    expect((await change(cookieA, { current: 'wrong-password', pass: 'second-password-2' })).status).toBe(401);
+    expect((await change(cookieA, { current: 'first-password-1', pass: 'short' })).status).toBe(400);
+    expect((await change(cookieA, { current: 'first-password-1', pass: 'first-password-1' })).status).toBe(400);
+
+    const changed = await change(cookieA, { current: 'first-password-1', pass: 'second-password-2' });
+    expect(changed.status).toBe(200);
+    expect(recordField(await changed.json(), 'data')).toBe(1);
+
+    // Other session revoked, current session kept.
+    expect((await storyboardApi(req('/api/me', { cookie: cookieB }))).status).toBe(401);
+    expect((await storyboardApi(req('/api/me', { cookie: cookieA }))).status).toBe(200);
+
+    // Old password no longer works; new one does.
+    const oldLogin = await storyboardApi(
+      req('/api/auth/login', { method: 'POST', body: { email, pass: 'first-password-1' } }),
+    );
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await storyboardApi(
+      req('/api/auth/login', { method: 'POST', body: { email, pass: 'second-password-2' } }),
+    );
+    expect(newLogin.status).toBe(200);
+    const cookieC = sessionCookieOf(newLogin);
+
+    // Session list from A: A (current) + C, exactly one current.
+    const list = await storyboardApi(req('/api/auth/sessions', { cookie: cookieA }));
+    expect(list.status).toBe(200);
+    const sessions = sessionsOf(await list.json());
+    expect(sessions).toHaveLength(2);
+    expect(sessions.filter((s) => s.current)).toHaveLength(1);
+
+    // Revoke C from A; C is dead afterwards. Bogus id → 404.
+    const targetC = sessions.find((s) => !s.current);
+    const revokeC = await storyboardApi(
+      req('/api/auth/revoke-session', { method: 'POST', body: { id: targetC?.id ?? '' }, cookie: cookieA }),
+    );
+    expect(revokeC.status).toBe(200);
+    expect((await storyboardApi(req('/api/me', { cookie: cookieC }))).status).toBe(401);
+    const bogus = await storyboardApi(
+      req('/api/auth/revoke-session', { method: 'POST', body: { id: 'deadbeef'.repeat(8) }, cookie: cookieA }),
+    );
+    expect(bogus.status).toBe(404);
+
+    // Revoking your own current session clears the cookie and signs you out.
+    const revokeSelf = await storyboardApi(
+      req('/api/auth/revoke-session', {
+        method: 'POST',
+        body: { id: sessions.find((s) => s.current)?.id ?? '' },
+        cookie: cookieA,
+      }),
+    );
+    expect(revokeSelf.status).toBe(200);
+    expect(revokeSelf.headers.get('set-cookie') ?? '').toContain('Max-Age=0');
+    expect((await storyboardApi(req('/api/me', { cookie: cookieA }))).status).toBe(401);
   });
 });

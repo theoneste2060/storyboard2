@@ -20,10 +20,13 @@ import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiStoryboardRouteImport } from './routes/api/storyboard'
 import { Route as ApiTrashRouteImport } from './routes/api/trash'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
+import { Route as ApiAuthChangePasswordRouteImport } from './routes/api/auth/change-password'
 import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api/auth/logout'
 import { Route as ApiAuthResetPasswordRouteImport } from './routes/api/auth/reset-password'
 import { Route as ApiAuthResetRequestRouteImport } from './routes/api/auth/reset-request'
+import { Route as ApiAuthRevokeSessionRouteImport } from './routes/api/auth/revoke-session'
+import { Route as ApiAuthSessionsRouteImport } from './routes/api/auth/sessions'
 import { Route as ApiAuthSignupRouteImport } from './routes/api/auth/signup'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media/$id'
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
@@ -84,6 +87,11 @@ const AuthCallbackRoute = AuthCallbackRouteImport.update({
   path: '/auth/callback',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAuthChangePasswordRoute = ApiAuthChangePasswordRouteImport.update({
+  id: '/api/auth/change-password',
+  path: '/api/auth/change-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
   id: '/api/auth/login',
   path: '/api/auth/login',
@@ -102,6 +110,16 @@ const ApiAuthResetPasswordRoute = ApiAuthResetPasswordRouteImport.update({
 const ApiAuthResetRequestRoute = ApiAuthResetRequestRouteImport.update({
   id: '/api/auth/reset-request',
   path: '/api/auth/reset-request',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthRevokeSessionRoute = ApiAuthRevokeSessionRouteImport.update({
+  id: '/api/auth/revoke-session',
+  path: '/api/auth/revoke-session',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAuthSessionsRoute = ApiAuthSessionsRouteImport.update({
+  id: '/api/auth/sessions',
+  path: '/api/auth/sessions',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiAuthSignupRoute = ApiAuthSignupRouteImport.update({
@@ -137,10 +155,13 @@ export interface FileRoutesByFullPath {
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/reset-password': typeof ApiAuthResetPasswordRoute
   '/api/auth/reset-request': typeof ApiAuthResetRequestRoute
+  '/api/auth/revoke-session': typeof ApiAuthRevokeSessionRoute
+  '/api/auth/sessions': typeof ApiAuthSessionsRoute
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
@@ -158,10 +179,13 @@ export interface FileRoutesByTo {
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/reset-password': typeof ApiAuthResetPasswordRoute
   '/api/auth/reset-request': typeof ApiAuthResetRequestRoute
+  '/api/auth/revoke-session': typeof ApiAuthRevokeSessionRoute
+  '/api/auth/sessions': typeof ApiAuthSessionsRoute
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
@@ -180,10 +204,13 @@ export interface FileRoutesById {
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
+  '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
   '/api/auth/reset-password': typeof ApiAuthResetPasswordRoute
   '/api/auth/reset-request': typeof ApiAuthResetRequestRoute
+  '/api/auth/revoke-session': typeof ApiAuthRevokeSessionRoute
+  '/api/auth/sessions': typeof ApiAuthSessionsRoute
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
@@ -203,10 +230,13 @@ export interface FileRouteTypes {
     | '/api/storyboard'
     | '/api/trash'
     | '/auth/callback'
+    | '/api/auth/change-password'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/reset-password'
     | '/api/auth/reset-request'
+    | '/api/auth/revoke-session'
+    | '/api/auth/sessions'
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
@@ -224,10 +254,13 @@ export interface FileRouteTypes {
     | '/api/storyboard'
     | '/api/trash'
     | '/auth/callback'
+    | '/api/auth/change-password'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/reset-password'
     | '/api/auth/reset-request'
+    | '/api/auth/revoke-session'
+    | '/api/auth/sessions'
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
@@ -245,10 +278,13 @@ export interface FileRouteTypes {
     | '/api/storyboard'
     | '/api/trash'
     | '/auth/callback'
+    | '/api/auth/change-password'
     | '/api/auth/login'
     | '/api/auth/logout'
     | '/api/auth/reset-password'
     | '/api/auth/reset-request'
+    | '/api/auth/revoke-session'
+    | '/api/auth/sessions'
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
@@ -267,10 +303,13 @@ export interface RootRouteChildren {
   ApiStoryboardRoute: typeof ApiStoryboardRoute
   ApiTrashRoute: typeof ApiTrashRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
+  ApiAuthChangePasswordRoute: typeof ApiAuthChangePasswordRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
   ApiAuthResetPasswordRoute: typeof ApiAuthResetPasswordRoute
   ApiAuthResetRequestRoute: typeof ApiAuthResetRequestRoute
+  ApiAuthRevokeSessionRoute: typeof ApiAuthRevokeSessionRoute
+  ApiAuthSessionsRoute: typeof ApiAuthSessionsRoute
   ApiAuthSignupRoute: typeof ApiAuthSignupRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
   ApiMediaUploadRoute: typeof ApiMediaUploadRoute
@@ -356,6 +395,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthCallbackRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/auth/change-password': {
+      id: '/api/auth/change-password'
+      path: '/api/auth/change-password'
+      fullPath: '/api/auth/change-password'
+      preLoaderRoute: typeof ApiAuthChangePasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/login': {
       id: '/api/auth/login'
       path: '/api/auth/login'
@@ -382,6 +428,20 @@ declare module '@tanstack/react-router' {
       path: '/api/auth/reset-request'
       fullPath: '/api/auth/reset-request'
       preLoaderRoute: typeof ApiAuthResetRequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/revoke-session': {
+      id: '/api/auth/revoke-session'
+      path: '/api/auth/revoke-session'
+      fullPath: '/api/auth/revoke-session'
+      preLoaderRoute: typeof ApiAuthRevokeSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/auth/sessions': {
+      id: '/api/auth/sessions'
+      path: '/api/auth/sessions'
+      fullPath: '/api/auth/sessions'
+      preLoaderRoute: typeof ApiAuthSessionsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/auth/signup': {
@@ -427,10 +487,13 @@ const rootRouteChildren: RootRouteChildren = {
   ApiStoryboardRoute: ApiStoryboardRoute,
   ApiTrashRoute: ApiTrashRoute,
   AuthCallbackRoute: AuthCallbackRoute,
+  ApiAuthChangePasswordRoute: ApiAuthChangePasswordRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
   ApiAuthResetPasswordRoute: ApiAuthResetPasswordRoute,
   ApiAuthResetRequestRoute: ApiAuthResetRequestRoute,
+  ApiAuthRevokeSessionRoute: ApiAuthRevokeSessionRoute,
+  ApiAuthSessionsRoute: ApiAuthSessionsRoute,
   ApiAuthSignupRoute: ApiAuthSignupRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,
   ApiMediaUploadRoute: ApiMediaUploadRoute,

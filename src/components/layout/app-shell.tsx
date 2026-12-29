@@ -27,6 +27,7 @@ import {
 
 import { QuickCapture } from "@/components/layout/quick-capture";
 import { InstallAppButton } from "@/components/layout/pwa-install";
+import { ShellAccountLinks } from "@/components/layout/shell-account-links";
 
 import type { BoardPage } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
@@ -616,21 +617,7 @@ export function AppShell({
                 ? ` · ${noteCount} stickies${imageCount !== undefined ? ` · ${imageCount} images` : ""}`
                 : ""}
             </p>
-            {userLabel && (
-              <button
-                type="button"
-                onClick={() => {
-                  void fetch("/api/auth/logout", { method: "POST", credentials: "include" })
-                    .catch(() => undefined)
-                    .finally(() => {
-                      window.location.href = "/login";
-                    });
-                }}
-                className="mt-2.5 text-sm font-medium text-blue-700 hover:underline"
-              >
-                Log out ({userLabel})
-              </button>
-            )}
+            <ShellAccountLinks userLabel={userLabel} />
           </div>
           <InstallAppButton />
         </aside>

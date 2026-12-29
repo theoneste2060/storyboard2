@@ -12,17 +12,23 @@ import {
 import {
   createSession,
   createUser,
+  deleteOtherSessions,
   deleteSession,
+  deleteSessionById,
   getMedia,
   getSingleUser,
   getUserBySessionToken,
   insertMedia,
   listNotes,
+  listSessions,
   markNotesDeleted,
   ownedMediaIds,
   searchNotes,
+  sessionTokenHash,
+  setUserPassword,
   upsertNotes,
   verifyUser,
+  verifyUserPasswordById,
   type SqliteUser,
 } from './sqlite-store.server';
 
@@ -198,6 +204,32 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
     if (url.pathname === '/api/auth/logout') {
       await deleteSession(cookieToken(request));
       headers.append('Set-Cookie', clearSessionCookie(request));
+      return json({ data: 1 });
+    }
+    if (url.pathname === '/api/auth/change-password') {
+      const current = typeof body['current'] === 'string' ? body['current'] : typeof body['current_pass'] === 'string' ? body['current_pass'] : '';
+      const next = typeof body['pass'] === 'string' ? body['pass'] : typeof body['password'] === 'string' ? body['password'] : '';
+      if (!current) return json({ data: 0, error: 'Enter your current password.' }, 400);
+      if (next.length < 8 || next.length > 72) return json({ data: 0, error: 'New password must be between 8 and 72 characters.' }, 400);
+      if (next === current) return json({ data: 0, error: 'Choose a different password.' }, 400);
+      if (!(await verifyUserPasswordById(user.id, current))) return json({ data: 0, error: 'Current password is wrong.' }, 401);
+      await setUserPassword(user.id, next);
+      await deleteOtherSessions(user.id, cookieToken(request));
+      return json({ data: 1, message: 'Password changed. Other sessions were signed out.' });
+    }
+    if (url.pathname === '/api/auth/sessions') {
+      const currentHash = await sessionTokenHash(cookieToken(request));
+      const sessions = (await listSessions(user.id)).map((s) => ({ ...s, current: s.id === currentHash }));
+      return json({ data: 1, sessions });
+    }
+    if (url.pathname === '/api/auth/revoke-session') {
+      const id = typeof body['id'] === 'string' ? body['id'] : '';
+      if (!id) return json({ data: 0, error: 'Missing session id.' }, 400);
+      const removed = await deleteSessionById(user.id, id);
+      if (!removed) return json({ data: 0, error: 'Session not found.' }, 404);
+      if (id === (await sessionTokenHash(cookieToken(request)))) {
+        headers.append('Set-Cookie', clearSessionCookie(request));
+      }
       return json({ data: 1 });
     }
     if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email }, storage: 'sqlite' });

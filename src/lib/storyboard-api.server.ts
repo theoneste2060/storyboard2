@@ -105,6 +105,20 @@ export async function storyboardApi(request: Request): Promise<Response> {
       await supabase.auth.signOut();
       return json({ data: 1 });
     }
+    if (url.pathname === '/api/auth/change-password') {
+      const current = typeof body['current'] === 'string' ? body['current'] : typeof body['current_pass'] === 'string' ? body['current_pass'] : '';
+      const next = typeof body['pass'] === 'string' ? body['pass'] : typeof body['password'] === 'string' ? body['password'] : '';
+      if (!current) return json({ data: 0, error: 'Enter your current password.' }, 400);
+      if (next.length < 8 || next.length > 72) return json({ data: 0, error: 'New password must be between 8 and 72 characters.' }, 400);
+      if (next === current) return json({ data: 0, error: 'Choose a different password.' }, 400);
+      const { error: verifyError } = await supabase.auth.signInWithPassword({ email: BOARD_EMAIL, password: current });
+      if (verifyError) return json({ data: 0, error: 'Current password is wrong.' }, 401);
+      const { error } = await supabase.auth.updateUser({ password: next });
+      if (error) return json({ data: 0, error: signupErrorMessage(error) }, 400);
+      return json({ data: 1, message: 'Password changed.' });
+    }
+    if (url.pathname === '/api/auth/sessions') return json({ data: 1, sessions: [], storage: 'supabase' });
+    if (url.pathname === '/api/auth/revoke-session') return json({ error: 'Session management is only available in local (SQLite) mode.' }, 501);
     if (user.email?.toLowerCase() !== BOARD_EMAIL) return json({ data: 0, error: 'This board uses a fixed account.' }, 403);
     if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email } });
     if (url.pathname === '/api/trash') return json({ data: 1, notes: await fetchDeletedNotes(supabase, user.id) });

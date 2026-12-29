@@ -8,6 +8,7 @@ import { FilesView, MessagesView, PagesChipsRow, WatchView } from "@/components/
 import { ContactsView } from "@/components/dashboard/contacts-view";
 import { JournalView } from "@/components/dashboard/journal-view";
 import { FlashcardsView } from "@/components/dashboard/flashcards-view";
+import { AccountView } from "@/components/dashboard/account-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { TodayBrief } from "@/components/dashboard/today-brief";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
@@ -514,6 +515,8 @@ function Dashboard() {
             onAddVerse={(input) => void saveVerseToBoard(input, createDeps())}
           />
         )}
+
+        {status === "ready" && !reading && appView === "account" && <AccountView email={email} onBack={() => setAppView(null)} />}
 
         {status === "ready" && !reading && !appView && (
           <>
