@@ -1,0 +1,24 @@
+import { useEffect } from "react";
+import markup from "@/lib/storyboard-markup.html?raw";
+import { createFileRoute } from "@tanstack/react-router";
+export const Route = createFileRoute("/")({
+  head: () => ({ meta: [
+    { title: "story-board" },
+    { name: "description", content: "Your private sticky board for notes, images, drawings and voice recordings." },
+    { property: "og:title", content: "story-board" },
+    { property: "og:description", content: "Capture your ideas on a private sticky board." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary_large_image" },
+  ] }),
+  component: Index,
+});
+function Index() {
+  useEffect(() => {
+    const script = document.createElement('script');
+    script.src = '/storyboard.js';
+    script.type = 'module';
+    document.body.appendChild(script);
+    return () => script.remove();
+  }, []);
+  return <div dangerouslySetInnerHTML={{ __html: markup }} />;
+}

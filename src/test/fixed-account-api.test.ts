@@ -1,0 +1,109 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+
+const auth = vi.hoisted(() => ({
+  signInWithPassword: vi.fn(),
+  signUp: vi.fn(),
+  getUser: vi.fn(),
+  signOut: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+  exchangeCodeForSession: vi.fn(),
+  verifyOtp: vi.fn(),
+  updateUser: vi.fn(),
+}));
+vi.mock('@supabase/ssr', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@supabase/ssr')>(),
+  createServerClient: () => ({ auth }),
+}));
+import { storyboardApi } from '../lib/storyboard-api.server';
+
+beforeEach(() => vi.resetAllMocks());
+
+function post(path: string, body: object) {
+  return storyboardApi(new Request(`http://localhost:8080/api/auth/${path}`, {
+    method: 'POST',
+    headers: { Origin: 'http://localhost:8080', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }));
+}
+
+it('uses the fixed email when only a password is submitted', async () => {
+  auth.signInWithPassword.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } }, error: null });
+  const response = await post('login', { pass: 'test-only-input' });
+  expect(response.status).toBe(200);
+  expect(auth.signInWithPassword).toHaveBeenCalledWith({ email: 'theonestedev@gmail.com', password: 'test-only-input' });
+});
+
+for (const path of ['login', 'signup']) {
+  it(`rejects a different email for ${path} before contacting auth`, async () => {
+    expect((await post(path, { email: 'other@example.com', pass: 'test-only-input' })).status).toBe(403);
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+}
+
+it('still requires a password', async () => {
+  expect((await post('login', {})).status).toBe(400);
+  expect(auth.signInWithPassword).not.toHaveBeenCalled();
+});
+
+it('does not expose board access to an existing different account session', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: 'other', email: 'other@example.com' } } });
+  expect((await storyboardApi(new Request('http://localhost:8080/api/storyboard'))).status).toBe(403);
+});
+
+it('allows the fixed account session', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } } });
+  const response = await storyboardApi(new Request('http://localhost:8080/api/me'));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ data: 5, user: { id: 'owner', email: 'theonestedev@gmail.com' } });
+});
+
+it('sends reset links only to the default email, ignoring supplied email and redirect', async () => {
+  auth.resetPasswordForEmail.mockResolvedValue({ error: null });
+  expect((await post('reset-request', { email: 'other@example.com', redirect: 'https://other.example' })).status).toBe(200);
+  expect(auth.resetPasswordForEmail).toHaveBeenCalledWith('theonestedev@gmail.com', { redirectTo: 'http://localhost:8080/reset-password' });
+});
+
+for (const password of ['1'.repeat(8), '1'.repeat(11), '1'.repeat(73), 'a'.repeat(12)]) {
+  it(`rejects an invalid numeric password with length ${password.length} before verifying a link`, async () => {
+    expect((await post('reset-password', { password, code: 'test-code' })).status).toBe(400);
+    expect(auth.exchangeCodeForSession).not.toHaveBeenCalled();
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+}
+
+it('does not let an ordinary sign-in code change the password', async () => {
+  auth.exchangeCodeForSession.mockResolvedValue({ data: { user: { email: 'theonestedev@gmail.com' }, redirectType: null }, error: null });
+  expect((await post('reset-password', { password: '1'.repeat(12), code: 'test-code' })).status).toBe(403);
+  expect(auth.updateUser).not.toHaveBeenCalled();
+});
+
+it('rejects an invalid recovery link', async () => {
+  auth.exchangeCodeForSession.mockResolvedValue({ data: { user: null, redirectType: null }, error: { message: 'expired' } });
+  expect((await post('reset-password', { password: '1'.repeat(12), code: 'test-code' })).status).toBe(403);
+  expect(auth.updateUser).not.toHaveBeenCalled();
+});
+
+it('rejects recovery for a different email', async () => {
+  auth.verifyOtp.mockResolvedValue({ data: { user: { email: 'other@example.com' } }, error: null });
+  expect((await post('reset-password', { password: '1'.repeat(12), token_hash: 'test-hash' })).status).toBe(403);
+  expect(auth.verifyOtp).toHaveBeenCalledWith({ token_hash: 'test-hash', type: 'recovery' });
+  expect(auth.updateUser).not.toHaveBeenCalled();
+});
+
+for (const length of [12, 72]) {
+  it(`updates a ${length}-digit password only after fixed-account recovery and signs out`, async () => {
+    auth.exchangeCodeForSession.mockResolvedValue({ data: { user: { email: 'theonestedev@gmail.com' }, redirectType: 'recovery' }, error: null });
+    auth.updateUser.mockResolvedValue({ error: null });
+    const password = '1'.repeat(length);
+    expect((await post('reset-password', { password, code: 'test-code', flow_id: 'test-flow' })).status).toBe(200);
+    expect(auth.exchangeCodeForSession).toHaveBeenCalledWith('test-code', { flowId: 'test-flow' });
+    expect(auth.updateUser).toHaveBeenCalledWith({ password });
+    expect(auth.signOut).toHaveBeenCalled();
+  });
+}
+
+it('cannot change a password with a session but no recovery link', async () => {
+  expect((await post('reset-password', { password: '1'.repeat(12) })).status).toBe(400);
+  expect(auth.updateUser).not.toHaveBeenCalled();
+});

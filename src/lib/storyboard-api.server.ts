@@ -1,0 +1,157 @@
+import { z } from 'zod';
+import type { Database } from '@/integrations/supabase/types';
+import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
+import { fetchNotes, normalizeNote, ownedMediaIds, MEDIA_BUCKET } from './storyboard';
+import { signupErrorMessage } from './signup-error';
+
+const BOARD_EMAIL = 'theonestedev@gmail.com';
+
+export async function storyboardApi(request: Request): Promise<Response> {
+  const headers = new Headers({ 'Cache-Control': 'no-store' });
+  const url = new URL(request.url);
+  const key = process.env['SUPABASE_PUBLISHABLE_KEY'] || import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'];
+  const backend = process.env['SUPABASE_URL'] || import.meta.env['VITE_SUPABASE_URL'];
+  const supabase = createServerClient<Database>(backend, key, {
+    cookies: {
+      getAll: () => parseCookieHeader(request.headers.get('cookie') || '').map(({ name, value }) => ({ name, value: value || '' })),
+      setAll: (cookies) => cookies.forEach(({ name, value, options }) => headers.append('Set-Cookie', serializeCookieHeader(name, value, { ...options, httpOnly: true, sameSite: url.protocol === 'https:' ? 'none' : 'lax', secure: url.protocol === 'https:', partitioned: url.protocol === 'https:', path: '/' }))),
+    },
+    global: { fetch: (input, init) => {
+      const h = new Headers(init?.headers);
+      if (key.startsWith('sb_') && h.get('Authorization') === `Bearer ${key}`) h.delete('Authorization');
+      h.set('apikey', key);
+      return fetch(input, { ...init, headers: h });
+    } },
+  });
+  const json = (value: unknown, status = 200) => {
+    headers.set('Content-Type', 'application/json');
+    return new Response(JSON.stringify(value), { status, headers });
+  };
+  try {
+    if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) return json({ error: 'Request not allowed' }, 403);
+    if (url.pathname === '/auth/callback') {
+      const code = url.searchParams.get('code');
+      const hash = url.searchParams.get('token_hash');
+      const result = code ? await supabase.auth.exchangeCodeForSession(code) : hash ? await supabase.auth.verifyOtp({ token_hash: hash, type: 'email' }) : null;
+      if (result && !result.error && result.data.user?.email?.toLowerCase() !== BOARD_EMAIL) {
+        await supabase.auth.signOut();
+        headers.set('Location', '/?auth=error');
+        return new Response(null, { status: 303, headers });
+      }
+      headers.set('Location', result && !result.error ? '/' : '/?auth=error');
+      return new Response(null, { status: 303, headers });
+    }
+    const bodyText = request.method === 'POST' ? await request.text() : '';
+    if (new TextEncoder().encode(bodyText).length > 2 * 1024 * 1024) return json({ error: 'Request too large' }, 413);
+    let body: Record<string, unknown> = {};
+    if (bodyText) {
+      const parsed: unknown = JSON.parse(bodyText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return json({ error: 'Bad request' }, 400);
+      body = z.record(z.string(), z.unknown()).parse(parsed);
+    }
+    if (url.pathname === '/api/auth/reset-request') {
+      const { error } = await supabase.auth.resetPasswordForEmail(BOARD_EMAIL, { redirectTo: `${url.origin}/reset-password` });
+      if (error) return json({ error: 'Could not send the reset link. Please try again later.' }, 400);
+      return json({ message: 'If the account exists, a reset link has been sent to theonestedev@gmail.com. Open it in this same browser.' });
+    }
+    if (url.pathname === '/api/auth/reset-password') {
+      const password = typeof body['password'] === 'string' ? body['password'] : '';
+      if (!/^[0-9]{12,72}$/.test(password)) return json({ error: 'Choose a numeric password of 12–72 digits.' }, 400);
+      const code = typeof body['code'] === 'string' ? body['code'] : '';
+      const hash = typeof body['token_hash'] === 'string' ? body['token_hash'] : '';
+      const flowId = typeof body['flow_id'] === 'string' ? body['flow_id'] : '';
+      if (!code && !hash) return json({ error: 'Open a new password reset link from your email.' }, 400);
+      const result = code
+        ? await supabase.auth.exchangeCodeForSession(code, flowId ? { flowId } : undefined)
+        : await supabase.auth.verifyOtp({ token_hash: hash, type: 'recovery' });
+      const recovery = !code || ('redirectType' in result.data && result.data.redirectType === 'recovery');
+      if (result.error || !recovery || result.data.user?.email?.toLowerCase() !== BOARD_EMAIL) {
+        await supabase.auth.signOut();
+        return json({ error: 'This reset link is invalid or expired. Request a new link and open it in the same browser.' }, 403);
+      }
+      const { error } = await supabase.auth.updateUser({ password });
+      await supabase.auth.signOut();
+      if (error) return json({ error: error.code === 'weak_password'
+        ? 'This password is too easy to guess or has appeared in a data breach. Request a new link and choose different, unique digits.'
+        : 'Could not change the password. Request a new reset link and try again.' }, 400);
+      return json({ message: 'Password updated. Return to the keypad and unlock with your new password.' });
+    }
+    if (url.pathname === '/api/auth/login' || url.pathname === '/api/auth/signup') {
+      const email = BOARD_EMAIL;
+      if (body['email'] !== undefined && (typeof body['email'] !== 'string' || body['email'].trim().toLowerCase() !== BOARD_EMAIL)) return json({ data: 0, error: 'This board uses a fixed account.' }, 403);
+      const password = typeof body['pass'] === 'string' ? body['pass'] : '';
+      if (!password) return json({ data: 0, error: 'Enter your password.' }, 400);
+      if (url.pathname.endsWith('signup')) {
+        if (password.length < 8 || password.length > 72) return json({ data: 0, error: 'Password must be between 8 and 72 characters.' }, 400);
+        const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${url.origin}/auth/callback` } });
+        if (error) return json({ data: 0, error: signupErrorMessage(error) }, 400);
+        if (!data.session) return json({ data: 2, message: 'Check your email to confirm your account, then sign in.' });
+        return json({ data: 5, user: { id: data.user?.id, email: data.user?.email } });
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error || !data.user) return json({ data: 0, error: 'Wrong email or password, or email not yet confirmed.' }, 401);
+      return json({ data: 5, user: { id: data.user.id, email: data.user.email } });
+    }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return json({ data: 0, error: 'Not signed in' }, 401);
+    if (url.pathname === '/api/auth/logout') {
+      await supabase.auth.signOut();
+      return json({ data: 1 });
+    }
+    if (user.email?.toLowerCase() !== BOARD_EMAIL) return json({ data: 0, error: 'This board uses a fixed account.' }, 403);
+    if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email } });
+    if (url.pathname === '/api/storyboard') {
+      if (request.method === 'POST') {
+        const input = Array.isArray(body['notes']) ? body['notes'].slice(0, 1000) : [];
+        const deleted = Array.isArray(body['deleted']) ? body['deleted'].filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 100).slice(0, 1000) : [];
+        const referenced = input.flatMap((item: unknown) => {
+          if (!item || typeof item !== 'object') return [];
+          return ['image_media_id','drawing_media_id','audio_media_id'].map(field => Number(Reflect.get(item, field))).filter(id => Number.isInteger(id) && id > 0);
+        });
+        const owned = await ownedMediaIds(supabase, user.id, referenced);
+        if (deleted.length) {
+          const { error } = await supabase.from('notes').update({ deleted: true }).eq('user_id', user.id).in('client_key', deleted);
+          if (error) throw error;
+        }
+        const rows = input.map(item => normalizeNote(item, user.id, owned)).filter(row => row !== null);
+        if (rows.length) {
+          const { error } = await supabase.from('notes').upsert(rows, { onConflict: 'user_id,client_key' });
+          if (error) throw error;
+        }
+      }
+      return json({ data: 1, notes: await fetchNotes(supabase, user.id) });
+    }
+    if (url.pathname === '/api/media/upload') {
+      const kind = body['kind'] === 'audio' ? 'audio' : body['kind'] === 'drawing' ? 'drawing' : 'photo';
+      const mime = typeof body['mime'] === 'string' ? (body['mime'].split(';')[0] || '').toLowerCase() : '';
+      const allowed = kind === 'audio' ? ['audio/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/aac','audio/m4a','audio/x-m4a'] : ['image/png','image/jpeg','image/webp','image/gif'];
+      if (!allowed.includes(mime)) return json({ error: 'Unsupported file type' }, 400);
+      const size = Number(body['size']);
+      if (!Number.isInteger(size) || size <= 0 || size > 25*1024*1024) return json({ error: 'File too large (25 MB max)' }, 413);
+      const path = `${user.id}/${crypto.randomUUID()}`;
+      const filename = typeof body['filename'] === 'string' ? body['filename'].slice(0,120) : '';
+      const { data, error } = await supabase.from('media').insert({ user_id: user.id, kind, filename, mime, size_bytes: size, storage_path: path }).select('id').single();
+      if (error || !data) throw error;
+      const { data: signed, error: signError } = await supabase.storage.from(MEDIA_BUCKET).createSignedUploadUrl(path);
+      if (signError || !signed) {
+        await supabase.from('media').delete().eq('id', data.id).eq('user_id',user.id);
+        throw signError;
+      }
+      return json({ ok: true, media_id: data.id, upload_url: signed.signedUrl });
+    }
+    if (url.pathname.startsWith('/api/media/')) {
+      const id = Number(url.pathname.split('/').pop());
+      if (!Number.isInteger(id) || id <= 0) return json({ error: 'Not found' }, 404);
+      const { data } = await supabase.from('media').select('storage_path').eq('id',id).eq('user_id',user.id).maybeSingle();
+      if (!data) return json({ error: 'Not found' },404);
+      const { data: signed, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(data.storage_path, 60);
+      if (error || !signed) return json({ error: 'Not found' },404);
+      headers.set('Location', signed.signedUrl);
+      return new Response(null, { status: 302, headers });
+    }
+    return json({ error: 'Not found' }, 404);
+  } catch (error) {
+    console.error('Storyboard request failed', error instanceof Error ? error.message : 'Service error');
+    return json({ error: 'Could not complete this request. Please try again.' }, 500);
+  }
+}
