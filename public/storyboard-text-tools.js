@@ -539,6 +539,7 @@ export const BOARD_TEMPLATES = [
     { id: "meeting", label: "📝 Meeting notes", color: "#c9e7ff", text: "Meeting — \nAttendees: \nDecisions:\nNext steps:" },
     { id: "todo", label: "☐ To-do list", color: "#fff3a6", text: "☐ \n☐ \n☐ " },
     { id: "journal", label: "📔 Journal entry", color: "#e6d7ff", text: "Journal — \njournal:\nToday I noticed:\nGrateful for:" },
+    { id: "verse", label: "📖 Verse", color: "#fff3a6", text: "📖 \n\n#BibleStudy" },
     { id: "idea", label: "💡 Idea", color: "#ffd6e7", text: "Idea: \nWhy it matters:\nFirst small step:" },
 ];
 

@@ -14,6 +14,7 @@ import {
   type UploadClassification,
 } from "@/lib/dashboard";
 import { withMediaText, type MediaTextKind } from "@/lib/media-text";
+import { verseNoteText, type VerseInput } from "@/lib/flashcards";
 import { nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText } from "@/lib/recurrence";
 import { consumeShareTarget } from "@/lib/quick-capture";
 
@@ -158,6 +159,11 @@ export async function saveJournalEntry(
   const key = await createDashboardSticky(deps, text, { date: dateISO }, "#e6d7ff");
   deps.setNotice(key ? `Journal entry saved for ${dateISO}.` : "Could not save the journal entry. Try again from the board.");
   return key !== null;
+}
+
+/** Save a new verse sticky (it becomes a flashcard). */
+export async function saveVerseToBoard(input: VerseInput, deps: DashboardCreateDeps): Promise<boolean> {
+  return (await createDashboardSticky(deps, verseNoteText(input), {}, "#fff3a6")) !== null;
 }
 
 /** Duplicate a sticky (offset copy, keeps its image). */

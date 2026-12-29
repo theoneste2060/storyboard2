@@ -7,6 +7,7 @@ import { ComposeCard, ReadingView, StickyRow } from "@/components/dashboard/stic
 import { FilesView, MessagesView, PagesChipsRow, WatchView } from "@/components/dashboard/google-app-views";
 import { ContactsView } from "@/components/dashboard/contacts-view";
 import { JournalView } from "@/components/dashboard/journal-view";
+import { FlashcardsView } from "@/components/dashboard/flashcards-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { TodayBrief } from "@/components/dashboard/today-brief";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
@@ -17,6 +18,7 @@ import {
   toggleNoteText,
   saveLinkToBoard,
   saveJournalEntry,
+  saveVerseToBoard,
   saveNoteMediaText,
   uploadFilesToBoard,
   uploadScyllaFile,
@@ -458,40 +460,24 @@ function Dashboard() {
 
         {status === "ready" && !reading && appView === "messages" && (
           <MessagesView
-            notes={sorted}
-            selectedKeys={selectedKeys}
-            onToggleKey={toggleKey}
-            onOpen={(note) => setReadingKey(note.client_key)}
-            onToggleTask={(note) => void toggleTask(note)}
-            onAddNew={() => setComposeOpen(true)}
-            onScreenshot={askScreenshot}
-            busy={busy}
-            onBack={() => setAppView(null)}
+            notes={sorted} selectedKeys={selectedKeys} onToggleKey={toggleKey}
+            onOpen={(note) => setReadingKey(note.client_key)} onToggleTask={(note) => void toggleTask(note)}
+            onAddNew={() => setComposeOpen(true)} onScreenshot={askScreenshot} busy={busy} onBack={() => setAppView(null)}
           />
         )}
 
         {status === "ready" && !reading && appView === "files" && (
           <FilesView
-            notes={visibleNotes}
-            pages={pagesState.pages}
-            activePageId={validActivePageId}
-            onSelectPage={selectBoardPage}
-            onCreateFolder={createFolder}
-            onUploadFiles={(files) => void handleUploadFiles(files)}
-            uploading={busy}
-            onBack={() => setAppView(null)}
-            onOpen={(note) => setReadingKey(note.client_key)}
+            notes={visibleNotes} pages={pagesState.pages} activePageId={validActivePageId} onSelectPage={selectBoardPage}
+            onCreateFolder={createFolder} onUploadFiles={(files) => void handleUploadFiles(files)} uploading={busy}
+            onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)}
           />
         )}
 
         {status === "ready" && !reading && appView === "watch" && (
           <WatchView
-            notes={visibleNotes}
-            onBack={() => setAppView(null)}
-            onOpen={(note) => setReadingKey(note.client_key)}
-            onAddLink={(url) => void handleAddLink(url)}
-            onUploadScreenshots={(files) => void handleScreenshotUpload(files, "Screenshot")}
-            uploading={busy}
+            notes={visibleNotes} onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)}
+            onAddLink={(url) => void handleAddLink(url)} onUploadScreenshots={(files) => void handleScreenshotUpload(files, "Screenshot")} uploading={busy}
           />
         )}
 
@@ -508,6 +494,13 @@ function Dashboard() {
           <JournalView
             notes={visibleNotes} today={localDateString()} busy={busy} onBack={() => setAppView(null)}
             onSaveEntry={(key, dateISO, body) => void saveJournalEntry({ ...createDeps(), setBusy, setNotice }, key ? notes.find((n) => n.client_key === key) ?? null : null, dateISO, body)}
+          />
+        )}
+
+        {status === "ready" && !reading && appView === "flashcards" && (
+          <FlashcardsView
+            notes={visibleNotes} today={localDateString()} busy={busy} onBack={() => setAppView(null)}
+            onAddVerse={(input) => void saveVerseToBoard(input, createDeps())}
           />
         )}
 

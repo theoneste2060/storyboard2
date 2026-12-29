@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 85 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 86 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -67,11 +67,12 @@
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
 
-## Views & organization (schema/phase-gated) — 12/15
+## Views & organization (schema/phase-gated) — 13/15
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
 - [x] Kanban view — ☐ To do / ☑ Done / Notes columns from text tasks, with ✓ done/reopen buttons on task cards (Kanban, List, Timeline, Grid) — recurring completions spawn the next occurrence via the board spawner; drag & drop task cards between To do and Done (Notes column refuses drops so task markers are never silently stripped); clicking a card/row still jumps to freeform
+- [x] Verse flashcards — study page (`/dashboard?view=flashcards`, Apps menu) built from 📖-headed / reference-first-line / #BibleStudy verse stickies (any sticky with a `---`/`back:` split works too): 3D flip card (reference → verse), grade **Still learning** / **Know it**, Leitner spaced repetition in localStorage (boxes due +1/+3/+7/+14 days, overdue first, unseen due today), stats (verses/due/mastered), practice-all mode, and an Add-verse form that saves new verse stickies; board gained a 📖 Verse template
 - [x] Calendar view by sticky dates + Upcoming due-tasks (calendar year/month/week/day + dashboard banner)
 - [x] Timeline view grouped by sticky date
 - [x] Mind-map view from #hashtags (SVG graph)

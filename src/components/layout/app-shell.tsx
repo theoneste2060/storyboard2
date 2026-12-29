@@ -8,6 +8,7 @@ import {
   Inbox,
   LayoutDashboard,
   BookOpen,
+  GraduationCap,
   LayoutGrid,
   ListChecks,
   Lock,
@@ -524,6 +525,9 @@ export function AppShell({
               </a>
               <a href={withPage("/dashboard?view=journal")} title="Journal — daily entries & memory archive" className={navItemClass(currentApp === "journal")}>
                 <BookOpen className="size-5 shrink-0 text-[#9334e6]" aria-hidden="true" /> Journal
+              </a>
+              <a href={withPage("/dashboard?view=flashcards")} title="Flashcards — verse memory" className={navItemClass(currentApp === "flashcards")}>
+                <GraduationCap className="size-5 shrink-0 text-[#9334e6]" aria-hidden="true" /> Flashcards
               </a>
             </nav>
           </SidebarSection>
