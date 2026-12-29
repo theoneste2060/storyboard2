@@ -2,10 +2,9 @@
 // records (Freeform/Grid/List, plus Kanban/Calendar/Timeline/Mind Map from
 // text-convention tasks/dates/#hashtags), Ctrl+K search and filter pills over
 // loaded notes, zoom + background controls, JSON export/import, templates,
-// fullscreen, undo (delete + text edits), and the right rail (Quick Stats and
-// Upcoming from real counts/dates; AI panel is a labelled Phase 4 placeholder).
+// fullscreen, undo (delete + text edits) over real counts/dates.
 import { initializeBoardPages } from './storyboard-pages.js';
-import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, upcomingTasks } from './storyboard-text-tools.js';
+import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson } from './storyboard-text-tools.js';
 import { createCalendarView } from './storyboard-calendar.js';
 export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, toggleTaskText, upcomingTasks } from './storyboard-text-tools.js';
 
@@ -46,11 +45,6 @@ export function noteTitle(n) {
     return lines.length ? lines[0] : "Untitled sticky";
 }
 
-function setStatText($, id, v) {
-    const el = $(id);
-    if (el)
-        el.textContent = String(v);
-}
 
 const BG_KEY = "sticky_storyboard_bg_v1";
 const BG_NAMES = ["bigogwe", "bigogwe-inyambo", "bigogwe-herder", "bigogwe-culture", "bigogwe-cow", "bigogwe-horns", "bigogwe-guides", "cork", "midnight", "ocean", "paper"];
@@ -80,12 +74,6 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         if (activePage && pagesStore.notePageId(n.client_key) !== activePage)
             return false;
         return filterNotes([n], state).length > 0;
-    }
-    function updateStats() {
-        const s = computeBoardStats(getNotes());
-        setStatText($, "statNotes", s.notes);
-        setStatText($, "statImages", s.images);
-        setStatText($, "statTasks", (getNotes() || []).filter(function (n) { return parseTask(n); }).length);
     }
     function applyFreeformFilter() {
         const byKey = new Map((getNotes() || []).map(function (n) { return [n.client_key, n]; }));
@@ -135,28 +123,6 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             sel.appendChild(opt);
         });
         sel.value = tags.some(function (x) { return x.tag === current; }) ? current : "";
-    }
-    function updateUpcoming() {
-        const el = $("upcomingBody");
-        if (!el)
-            return;
-        const up = upcomingTasks(getNotes(), todayLocal(), 14);
-        el.innerHTML = "";
-        if (!up.length) {
-            const p = document.createElement("p");
-            p.className = "rail-empty";
-            p.textContent = "Open tasks with 📅 due dates in their text appear here (due within 14 days).";
-            el.appendChild(p);
-            return;
-        }
-        up.slice(0, 5).forEach(function (item) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "up-item";
-            btn.textContent = "📅 " + item.due + " · " + noteTitle(item.note);
-            btn.addEventListener("click", function () { jumpToFreeform(item.note); });
-            el.appendChild(btn);
-        });
     }
     function miniCard(note) {
         const card = document.createElement("button");
@@ -345,8 +311,6 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         trackChanges(getNotes());
         updateTagSelect();
         pagesUI.updatePageSelect();
-        updateUpcoming();
-        updateStats();
         if (state.view === "freeform")
             applyFreeformFilter();
         else

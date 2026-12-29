@@ -95,7 +95,7 @@
   #trashList .trash-title span{font-size:12px;color:#5b6b7a}
   #trashList button{white-space:nowrap}
 
-  /* mockup chrome: layout frame, toolbar, rail, bottom bar, backgrounds */
+  /* mockup chrome: layout frame, toolbar, bottom bar, backgrounds */
   .board-page{display:flex;flex-direction:column;height:100vh;height:100dvh}
   header{background:linear-gradient(90deg,#0b2a4a,#12406e);border-bottom:1px solid rgba(255,255,255,.08)}
   header h1{font-size:20px;line-height:1.15;margin-right:18px}
@@ -154,23 +154,6 @@
   #boardWrap.bg-midnight,#boardInner.bg-midnight{background-color:#101c2c;background-image:radial-gradient(rgba(255,255,255,.09) 1.6px,transparent 1.7px)}
   #boardWrap.bg-ocean,#boardInner.bg-ocean{background-color:#0f3d5c;background-image:radial-gradient(rgba(255,255,255,.10) 1.6px,transparent 1.7px)}
   #boardWrap.bg-paper,#boardInner.bg-paper{background-color:#f3efe4;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px)}
-  #rightRail{width:302px;flex:none;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;background:#22303f;border-left:1px solid rgba(255,255,255,.08)}
-  .rail-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 8px 22px rgba(0,0,0,.3)}
-  .rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;color:#22303f;margin-bottom:8px}
-  .beta-badge{background:#35c759;color:#fff;border-radius:999px;padding:2px 10px;font-size:11px}
-  .ai-card{background:linear-gradient(160deg,#3b2f8f,#1d4e89);color:#eaf4ff}
-  .ai-card .rail-head{color:#fff}
-  .ai-list{margin:8px 0;padding-left:18px;font-size:13px}
-  .ai-card input{width:100%;background:rgba(255,255,255,.92);color:#8a99a8;border:0;border-radius:999px;padding:9px 14px;font-size:13px}
-  .rail-note{font-size:12px;color:#5b6b7a;margin-top:8px}
-  .ai-card .rail-note{color:#bcd6f5}
-  .rail-empty{font-size:13.5px;color:#5b6b7a;line-height:1.5}
-  .stat-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-  .stat-tile{border-radius:10px;padding:10px 6px;text-align:center}
-  .stat-tile strong{display:block;font-size:22px;color:#22303f}
-  .stat-tile span{font-size:12px;color:#5b6b7a}
-  .stat-tile.blue{background:#d9ecff}.stat-tile.green{background:#d8f7e3}.stat-tile.orange{background:#ffe8cc}
-  @media (max-width:980px){ #rightRail{display:none} }
 
   /* Increment 5 views: kanban/calendar/timeline/mind-map, templates, tags */
   .kb-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
@@ -216,7 +199,6 @@
   .tpl-menu button{background:#eef3fd;color:#22303f;text-align:left;border-radius:10px;padding:9px 12px}
   .tpl-menu button:hover{background:#d9e8fb}
   #tagSelect{background:#2c435f;color:#dbe9f7;border:1px solid #5b7a99;border-radius:999px;padding:7px 10px;font-size:13px;max-width:170px}
-  #upcomingBody .up-item{display:block;width:100%;text-align:left;background:#eef3fd;border-radius:8px;padding:7px 10px;margin-top:6px;font-size:13px;color:#22303f;cursor:pointer}
   :focus-visible{outline:2px solid #7fd4ff;outline-offset:2px}
   .mindmap-wrap svg{width:100%;height:auto;display:block}
   @media (max-width:760px){ .kb-wrap{grid-template-columns:1fr} .cal-cell{min-height:56px} .cal-year{grid-template-columns:repeat(2,1fr)} .cal-week{grid-template-columns:repeat(2,1fr)} .cal-wcol{min-height:90px} }
@@ -331,33 +313,6 @@
       <span class="private-chip" title="Only your account can see this board">🔒 Private board</span>
     </div>
   </div>
-  <aside id="rightRail" aria-label="Board panels">
-    <section class="rail-card ai-card">
-      <div class="rail-head"><span>🤖 AI Assistant</span><span class="beta-badge">Phase 4</span></div>
-      <p><strong>How can I help you today?</strong></p>
-      <ul class="ai-list">
-        <li>Summarize my board</li>
-        <li>Find important items</li>
-        <li>Create a task from this note</li>
-        <li>Plan my next steps</li>
-      </ul>
-      <input id="aiAsk" disabled placeholder="Ask anything… (Phase 4)">
-      <p class="rail-note">Planned for Phase 4: answers cite your saved stickies as sources, and nothing changes without your confirmation.</p>
-    </section>
-    <section class="rail-card">
-      <div class="rail-head"><span>📅 Upcoming Events</span></div>
-      <div id="upcomingBody"><p class="rail-empty">Open tasks with 📅 due dates in their text appear here (due within 14 days).</p></div>
-    </section>
-    <section class="rail-card">
-      <div class="rail-head"><span>📊 Quick Stats</span></div>
-      <div class="stat-tiles">
-        <div class="stat-tile blue"><strong id="statNotes">0</strong><span>Notes</span></div>
-        <div class="stat-tile green"><strong id="statImages">0</strong><span>Images</span></div>
-        <div class="stat-tile orange"><strong id="statTasks">—</strong><span>Tasks</span></div>
-      </div>
-      <p class="rail-note">Live counts from your board. Tasks = ☐ stickies.</p>
-    </section>
-  </aside>
 </div>
 
 <input type="file" id="fileInput" accept="image/*" style="display:none">

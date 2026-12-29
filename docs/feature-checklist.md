@@ -35,7 +35,7 @@
 - [x] Ctrl+K search + All/Images filters on the board
 - [x] Fullscreen toggle
 - [x] Bottom bar: view select, zoom −/+ with % label, Private chip
-- [x] Right rail: live Quick Stats (Notes/Images/Tasks — Tasks counts ☐ stickies)
+- [x] Board right rail (AI Assistant / Upcoming Events / Quick Stats) removed per owner request — live stats + upcoming due-tasks stay on the dashboard
 - [x] JSON export of the whole board (download)
 - [x] Backup import — restore a Story-Board JSON file (validated, with confirm)
 - [x] 7 Bigogwe photo backgrounds + Cork/Midnight/Ocean/Paper, selectable & persisted
@@ -71,7 +71,7 @@
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
 - [x] Kanban view — ☐ To do / ☑ Done / Notes columns from text tasks
-- [x] Calendar view by sticky dates + Upcoming due-tasks (board rail + dashboard banner)
+- [x] Calendar view by sticky dates + Upcoming due-tasks (calendar year/month/week/day + dashboard banner)
 - [x] Timeline view grouped by sticky date
 - [x] Mind-map view from #hashtags (SVG graph)
 - [ ] Multi-board / folders / categories (needs schema boards)
