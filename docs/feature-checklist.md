@@ -71,7 +71,7 @@
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
-- [x] Kanban view — ☐ To do / ☑ Done / Notes columns from text tasks
+- [x] Kanban view — ☐ To do / ☑ Done / Notes columns from text tasks, with ✓ done/reopen buttons on task cards (Kanban, List, Timeline, Grid) — recurring completions spawn the next occurrence via the board spawner; clicking a card/row still jumps to freeform
 - [x] Calendar view by sticky dates + Upcoming due-tasks (calendar year/month/week/day + dashboard banner)
 - [x] Timeline view grouped by sticky date
 - [x] Mind-map view from #hashtags (SVG graph)

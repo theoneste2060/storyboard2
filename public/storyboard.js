@@ -1,7 +1,7 @@
 import { creationDate, duplicateFields, textPosition, setTextPosition, removeAttachment } from './storyboard-note-state.js';
 import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes } from './storyboard-sync-state.js';
 import { initializeZoom } from './storyboard-zoom.js';
-import { initializeBoardChrome } from './storyboard-chrome.js';
+import { initializeBoardChrome, toggleTaskText } from './storyboard-chrome.js';
 import { createRecurrenceSpawner } from './storyboard-recurrence.js';
 import { createNotePageSelect } from './storyboard-pages.js';
 import { initializeMedia } from './storyboard-media.js';
@@ -116,7 +116,7 @@ const selection = initializeSelection(board);
 const boardScale = initializeZoom(board, $("boardWrap"));
 const { pickImageFor, openLightbox, openDrawing, toggleVoice } = initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale });
 function noteImgSrc(n) { return n.image_data || n.image_url || ""; }
-const boardChrome = initializeBoardChrome({ $, getNotes: () => notes, board, boardWrap: $("boardWrap"), noteImgSrc, boardScale, setStatus, onImportBackup: (list) => { notes = list; deleted = []; render(); scheduleSync(); }, restoreNote: (n) => { notes.push(n); render(); scheduleSync(); }, restoreNoteText: (key, text) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return false; n.text = text; render(); scheduleSync(); setTimeout(function () { const ta = document.querySelector('.note[data-key="' + key + '"] textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ignore */ } } }, 0); return true; }, addTemplateNote: (tpl) => addNote(tpl), onPagesChanged: () => render() });
+const boardChrome = initializeBoardChrome({ $, getNotes: () => notes, board, boardWrap: $("boardWrap"), noteImgSrc, boardScale, setStatus, onImportBackup: (list) => { notes = list; deleted = []; render(); scheduleSync(); }, restoreNote: (n) => { notes.push(n); render(); scheduleSync(); }, restoreNoteText: (key, text) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return false; n.text = text; render(); scheduleSync(); setTimeout(function () { const ta = document.querySelector('.note[data-key="' + key + '"] textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ignore */ } } }, 0); return true; }, addTemplateNote: (tpl) => addNote(tpl), toggleTaskByKey: (key) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return; const prevText = n.text || ""; n.text = toggleTaskText(prevText); render(); scheduleSync(); maybeSpawnRecurrenceOnBoard(n, prevText, n.text); }, onPagesChanged: () => render() });
 const maybeSpawnRecurrenceOnBoard = createRecurrenceSpawner({ getNotes: () => notes, pushNote: (c) => notes.push(c), assignNotePage: (k, pg) => boardChrome.assignNotePage(k, pg), getNotePageId: (k) => boardChrome.getNotePageId(k), render: render, scheduleSync: scheduleSync, setStatus: setStatus, creationDate: creationDate, uid: uid });
 function drawImgSrc(n) { return n.drawing_data || n.drawing_url || ""; }
 function audioSrc(n) { return n.audio_data || n.audio_url || ""; }

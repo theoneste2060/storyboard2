@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   hasMediaText,
+  parseTask,
+  toggleTaskText,
   nextRecurrenceDate,
   parseMediaText,
   parseRecurrence,
@@ -80,5 +82,15 @@ describe("board recurrence spawn on completion", () => {
       "\u2611 Voice task\n\ntranscript:\nevery week I said",
       "2026-12-29",
     )).toBeNull();
+  });
+});
+
+describe("board task toggle (Kanban/List buttons)", () => {
+  it("round-trips open/done like the dashboard toggle", () => {
+    expect(parseTask({ text: "\u2610 Gym" })?.done).toBe(false);
+    expect(toggleTaskText("\u2610 Gym")).toBe("\u2611 Gym");
+    expect(parseTask({ text: toggleTaskText("\u2610 Gym") })?.done).toBe(true);
+    expect(toggleTaskText("\u2611 Gym")).toBe("\u2610 Gym");
+    expect(parseTask({ text: "plain note" })).toBeNull();
   });
 });

@@ -165,6 +165,11 @@
   .kb-col h3{margin:2px 4px 10px;color:#202124;font-size:15px}
   .kb-card{display:block;width:100%;text-align:left;border-radius:10px;padding:10px;margin-bottom:10px;color:#202124;cursor:pointer;border:1px solid #dadce0;box-shadow:0 1px 2px rgba(60,64,67,.18)}
   .kb-card .alt-card-text{min-height:0}
+  .kb-card,.alt-card{position:relative;font-family:inherit}
+  .task-toggle{flex:none;width:28px;height:28px;margin-left:10px;display:grid;place-items:center;border-radius:50%;border:2px solid #80868b;background:#fff;color:transparent;font-size:14px;font-weight:700;cursor:pointer}
+  .task-toggle:hover{border-color:#188038;color:#188038}
+  .task-toggle.done{background:#188038;border-color:#188038;color:#fff}
+  .kb-card .task-toggle,.alt-card .task-toggle{position:absolute;top:8px;right:8px;margin-left:0}
   .cal-bar{display:flex;align-items:center;gap:10px;color:#202124;margin-bottom:10px}
   .cal-bar button{background:#f1f3f4;color:#202124;border:1px solid #dadce0;border-radius:999px;padding:6px 12px}
   .cal-bar .cal-add{margin-left:auto;background:#1a73e8;color:#fff;border-color:#1a73e8;font-weight:600}

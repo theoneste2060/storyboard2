@@ -4,7 +4,7 @@
 // loaded notes, zoom + background controls, JSON export/import, templates,
 // fullscreen, undo (delete + text edits) over real counts/dates.
 import { initializeBoardPages } from './storyboard-pages.js';
-import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, stripMediaTextBlock } from './storyboard-text-tools.js';
+import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, stripMediaTextBlock } from './storyboard-text-tools.js';
 import { createCalendarView } from './storyboard-calendar.js';
 export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, hasMediaText, parseMediaText, stripMediaTextBlock, withMediaText, recurrenceSpawnForCompletion } from './storyboard-text-tools.js';
 
@@ -40,10 +40,7 @@ export function computeBoardStats(notes) {
         locked: list.filter(function (n) { return !!n.locked; }).length,
     };
 }
-export function noteTitle(n) {
-    const lines = stripMediaTextBlock((n && n.text) || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
-    return lines.length ? lines[0] : "Untitled sticky";
-}
+export function noteTitle(n) { const lines = stripMediaTextBlock((n && n.text) || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean); return lines.length ? lines[0] : "Untitled sticky"; }
 
 
 const BG_KEY = "sticky_storyboard_bg_v1";
@@ -54,7 +51,7 @@ function todayLocal() {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSrc, boardScale, setStatus, onImportBackup, restoreNote, restoreNoteText, addTemplateNote, onPagesChanged }) {
+export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSrc, boardScale, setStatus, onImportBackup, restoreNote, restoreNoteText, addTemplateNote, onPagesChanged, toggleTaskByKey }) {
     const altView = $("altView");
     const searchInput = $("boardSearch");
     const viewSelect = $("viewSelect");
@@ -177,18 +174,39 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         all.value = "";
         all.textContent = "All tags";
         sel.appendChild(all);
-        tags.forEach(function (x) {
-            const opt = document.createElement("option");
-            opt.value = x.tag;
-            opt.textContent = x.tag + " (" + x.count + ")";
-            sel.appendChild(opt);
-        });
+        tags.forEach(function (x) { const opt = document.createElement("option"); opt.value = x.tag; opt.textContent = x.tag + " (" + x.count + ")"; sel.appendChild(opt); });
         sel.value = tags.some(function (x) { return x.tag === current; }) ? current : "";
     }
+    function makeJumpable(el, note) {
+        el.setAttribute("role", "button");
+        el.tabIndex = 0;
+        el.addEventListener("click", function () { jumpToFreeform(note); });
+        el.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); jumpToFreeform(note); } });
+        return el;
+    }
+    /** \u2713 done/reopen button for task cards/rows (recurring spawns via the board spawner). */
+    function taskToggleButton(note) {
+        const task = parseTask(note);
+        if (!task || note.locked || typeof toggleTaskByKey !== "function")
+            return null;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "task-toggle" + (task.done ? " done" : ""); btn.dataset.taskToggle = note.client_key;
+        btn.textContent = "\u2713";
+        const label = task.done ? "Reopen task" : "Mark done";
+        btn.title = label; btn.setAttribute("aria-label", label + " " + noteTitle(note));
+        btn.addEventListener("click", function (ev) {
+            ev.stopPropagation();
+            trackChanges();
+            toggleTaskByKey(note.client_key);
+            setTimeout(function () { const again = document.querySelector('[data-task-toggle="' + note.client_key + '"]'); if (again) again.focus(); }, 0);
+        });
+        return btn;
+    }
     function miniCard(note) {
-        const card = document.createElement("button");
-        card.type = "button";
+        const card = document.createElement("div");
         card.className = "kb-card";
+        makeJumpable(card, note);
         card.style.background = note.color || "#fff3a6";
         const text = document.createElement("div");
         text.className = "alt-card-text";
@@ -198,7 +216,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         foot.className = "alt-card-foot";
         foot.textContent = (note.locked ? "🔒 " : "") + (note.date || "");
         card.appendChild(foot);
-        card.addEventListener("click", function () { jumpToFreeform(note); });
+        const toggle = taskToggleButton(note);
+        if (toggle)
+            card.appendChild(toggle);
         return card;
     }
     function renderKanban(list) {
@@ -224,9 +244,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             const rows = document.createElement("div");
             rows.className = "alt-list";
             group.notes.forEach(function (n) {
-                const row = document.createElement("button");
-                row.type = "button";
+                const row = document.createElement("div");
                 row.className = "alt-row";
+                makeJumpable(row, n);
                 row.style.background = n.color || "#fff3a6";
                 const main = document.createElement("span");
                 main.className = "alt-row-main";
@@ -236,7 +256,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
                 snippet.textContent = (n.text || "").split("\n").slice(1).join(" ").trim() || "—";
                 main.append(title, snippet);
                 row.appendChild(main);
-                row.addEventListener("click", function () { jumpToFreeform(n); });
+                const toggle = taskToggleButton(n);
+                if (toggle)
+                    row.appendChild(toggle);
                 rows.appendChild(row);
             });
             altView.appendChild(rows);
@@ -315,9 +337,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             const rows = document.createElement("div");
             rows.className = "alt-list";
             list.forEach(function (n) {
-                const row = document.createElement("button");
-                row.type = "button";
+                const row = document.createElement("div");
                 row.className = "alt-row";
+                makeJumpable(row, n);
                 row.style.background = n.color || "#fff3a6";
                 const icons = [];
                 if (noteHasImage(n)) icons.push("🖼 image");
@@ -335,7 +357,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
                 meta.className = "alt-row-meta";
                 meta.textContent = [n.date || "", icons.join(" · ")].filter(Boolean).join("  ·  ");
                 row.append(main, meta);
-                row.addEventListener("click", function () { jumpToFreeform(n); });
+                const toggle = taskToggleButton(n);
+                if (toggle)
+                    row.appendChild(toggle);
                 rows.appendChild(row);
             });
             altView.appendChild(rows);
@@ -344,9 +368,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         const grid = document.createElement("div");
         grid.className = "alt-grid";
         list.forEach(function (n) {
-            const card = document.createElement("button");
-            card.type = "button";
+            const card = document.createElement("div");
             card.className = "alt-card";
+            makeJumpable(card, n);
             card.style.background = n.color || "#fff3a6";
             const src = noteImgSrc ? noteImgSrc(n) : "";
             if (src) {
@@ -363,7 +387,9 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             foot.className = "alt-card-foot";
             foot.textContent = (n.locked ? "🔒 " : "") + (n.date || "");
             card.appendChild(foot);
-            card.addEventListener("click", function () { jumpToFreeform(n); });
+            const toggle = taskToggleButton(n);
+            if (toggle)
+                card.appendChild(toggle);
             grid.appendChild(card);
         });
         altView.appendChild(grid);
