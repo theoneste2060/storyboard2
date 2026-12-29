@@ -14,7 +14,7 @@
 - [ ] CI first green run on GitHub
 - [ ] Phase 1 schema applied in Lovable (workspaces/boards/tags/tasks + note title/pin/favourite/version) — owner action
 - [ ] Staging `.env` supplied + real-login end-to-end test — owner action
-- [x] Commit the Phase 1 working tree locally (GitHub push pending credentials)
+- [x] Commit the Phase 1 working tree and push to GitHub (`51516be` via SSH key `storyboard-sandbox-test`)
 
 ## Freeform board — original stickies preserved — 9/9
 

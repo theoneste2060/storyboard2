@@ -432,4 +432,4 @@ responsive mobile navigation. All additive; no existing behaviour removed.
   toggle + #work label, focused/post-sync text undo and delete undo, with no page errors.
   Local preview restarted on port 8080 (`/` and `/dashboard` HTTP 200). Still blocked on the
   owner: apply `docs/phase-1-schema-proposal.md` in Lovable, regenerate types, supply the
-  staging `.env`, then push (sandbox has no GitHub credentials) and confirm the first CI run.
+  staging `.env`. (Update: the commit was pushed to GitHub over SSH with a sandbox keypair the owner added to the account; the first CI run started on push — its final conclusion is tracked on the repo Actions page.)

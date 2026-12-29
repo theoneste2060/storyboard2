@@ -33,4 +33,4 @@ owner will provide staging env · full Phase 1 scope. See
 - [ ] Per-note version conflict check — blocked on schema `version` field; whole-board sync caps unchanged (1,000 notes / 2 MB body / 20,000-char text)
 - [x] Batch A–E non-schema completion (2026-12-29): ☐/☑ text tasks + 📅 due dates + #hashtags; Kanban/Calendar/Timeline/Mind Map board views; Upcoming rail/banner; Add Task; templates; backup import; Ctrl+Z delete undo; dashboard Tasks filter/toggle + hashtag labels; owner-scoped `GET /api/search`; `/sw.js` shell cache; ESLint Prettier plugin removed (0 errors). Browser-verified with mocked API; real Supabase restore still waits for the staging env
 - [x] Text-edit undo (2026-12-29): snapshot-diff undo tracker (`createUndoTracker` in `public/storyboard-text-tools.js`) records board text edits and deletes; Ctrl+Z reverts the last text edit (focused or after sync) or restores the last deleted sticky; mocked-API browser-verified
-- [x] Phase 1 working tree committed locally on `main` (push pending GitHub credentials)
+- [x] Phase 1 working tree committed and pushed to GitHub on `main` (`51516be`, SSH key `storyboard-sandbox-test`); CI run started on push
