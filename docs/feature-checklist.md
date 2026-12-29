@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 84 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 85 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -67,7 +67,7 @@
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
 
-## Views & organization (schema/phase-gated) — 11/15
+## Views & organization (schema/phase-gated) — 12/15
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
@@ -83,7 +83,7 @@
 - [x] Sidebar **Pages** menu — collapsible dropdown linking every page (All pages, Main, …) with per-page sticky counts; selecting a page sets `?page=` (preserved across dock jumps and views), **+ New page** creates and opens a page; URL/localStorage reads moved to mount effects so there is no hydration mismatch
 - [x] Board pages sync across devices — pages + assignments (+ embedded `updatedAt`) stored server-side via `/api/pages-store` (hidden notes row, excluded from sticky lists/search/trash); dashboard and board reconcile last-write-wins on load and push on change (debounced), localStorage remains the offline/instant copy
 - [ ] Note title & version fields wired
-- [ ] Archives
+- [x] Archives — `archived:` marker line on the sticky (text convention, no schema): archived stickies leave the dashboard lists/search/counts, Today brief, hashtag labels and every board view (freeform/Kanban/List/Timeline/Grid/Calendar via `filterNotes`), keeping pages/tags/media intact; archive from the reading view or the board toolbar (🗄, undo-tracked), restore/delete from the dashboard's Library → Archived section (counted, chip on rows)
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
 
 ## Tasks, search, documents, graph & AI — 8/10

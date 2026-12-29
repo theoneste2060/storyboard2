@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import {
   contactGroups,
+  activeNotes,
+  archiveNoteText,
+  archivedNotes,
   formatJournalDate,
+  isArchivedNote,
   journalByMonth,
   journalEntries,
   journalEntryText,
   journalForDate,
   onThisDayEntries,
   parseJournalNote,
+  stripArchivedMarker,
+  toggleArchivedText,
+  unarchiveNoteText,
   contactNoteText,
   contactNotes,
   isImportantNote,
@@ -464,5 +471,43 @@ describe("journal entries", () => {
     expect(journalByMonth(list).map((g) => g.label)).toEqual(["December 2026", "November 2026", "December 2025"]);
     expect(onThisDayEntries(list, "2026-12-29").map((e) => e.key)).toEqual(["c"]);
     expect(formatJournalDate("2026-12-29")).toBe("Tue, Dec 29, 2026");
+  });
+});
+
+describe("archived stickies", () => {
+  it("detects the marker and round-trips archive/unarchive", () => {
+    const text = "Trip notes\n\narchived:";
+    expect(isArchivedNote({ client_key: "a", text })).toBe(true);
+    expect(isArchivedNote({ client_key: "a", text: "Trip notes" })).toBe(false);
+    expect(unarchiveNoteText(text)).toBe("Trip notes");
+    expect(archiveNoteText("Trip notes")).toBe("Trip notes\n\narchived:");
+    expect(archiveNoteText(archiveNoteText("Trip notes"))).toBe("Trip notes\n\narchived:");
+    expect(toggleArchivedText("Trip notes")).toBe("Trip notes\n\narchived:");
+    expect(toggleArchivedText(text)).toBe("Trip notes");
+    expect(stripArchivedMarker("archived:")).toBe("");
+  });
+
+  it("keeps transcript blocks intact when archiving", () => {
+    const withTranscript = "Voice memo\n\ntranscript:\nhello zebras\n\narchived:";
+    expect(stripArchivedMarker(withTranscript)).toBe("Voice memo\n\ntranscript:\nhello zebras");
+    expect(isArchivedNote({ client_key: "v", text: withTranscript })).toBe(true);
+  });
+
+  it("keeps the marker out of titles and snippets", () => {
+    const note: BoardNoteLike = { client_key: "n", text: "Trip notes\nPack bags\n\narchived:" };
+    expect(noteTitle(note)).toBe("Trip notes");
+    expect(noteSnippet(note)).not.toContain("archived");
+  });
+
+  it("partitions active vs archived and excludes archived from summaries", () => {
+    const list: BoardNoteLike[] = [
+      { client_key: "a", text: "Active one" },
+      { client_key: "b", text: "Old one\n\narchived:" },
+      { client_key: "c", text: "Active two", image_url: "https://x/i.png" },
+    ];
+    expect(activeNotes(list).map((n) => n.client_key)).toEqual(["a", "c"]);
+    expect(archivedNotes(list).map((n) => n.client_key)).toEqual(["b"]);
+    expect(summarizeNotes(list).total).toBe(2);
+    expect(summarizeNotes(list).withImage).toBe(1);
   });
 });

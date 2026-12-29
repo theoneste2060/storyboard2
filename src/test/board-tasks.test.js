@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  archiveNoteText,
   hasMediaText,
+  isArchivedNote,
+  toggleArchivedText,
+  unarchiveNoteText,
   journalEntryText,
   parseJournalNote,
   parseTask,
@@ -187,5 +191,16 @@ describe("board journal helpers (mirror)", () => {
     expect(parseJournalNote({ client_key: "j", date: "2026-12-29", text: journalEntryText("zebras", "2026-12-29") })?.body).toBe("zebras");
     expect(parseJournalNote({ client_key: "t", date: "2026-12-28", text: "Journal \u2014 \njournal:\nToday I noticed:" })?.dateISO).toBe("2026-12-28");
     expect(parseJournalNote({ client_key: "x", date: "2026-01-01", text: "Trip notes" })).toBeNull();
+  });
+});
+
+describe("board archived helpers (mirror)", () => {
+  it("detects and toggles the archived marker like the dashboard", () => {
+    expect(isArchivedNote({ text: "Trip notes\n\narchived:" })).toBe(true);
+    expect(isArchivedNote({ text: "Trip notes" })).toBe(false);
+    expect(archiveNoteText("Trip notes")).toBe("Trip notes\n\narchived:");
+    expect(unarchiveNoteText("Trip notes\n\narchived:")).toBe("Trip notes");
+    expect(toggleArchivedText("Trip notes")).toBe("Trip notes\n\narchived:");
+    expect(toggleArchivedText("Trip notes\n\narchived:")).toBe("Trip notes");
   });
 });

@@ -81,7 +81,7 @@ function firstTextLine(text: string): string {
 
 /** Display title for a note: first meaningful line, else an attachment-aware fallback. */
 export function noteTitle(note: BoardNoteLike): string {
-  const line = firstTextLine(stripMediaTextBlock(note.text ?? "")).replace(/^★\s*/, "");
+  const line = firstTextLine(stripArchivedMarker(stripMediaTextBlock(note.text ?? ""))).replace(/^★\s*/, "");
   if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line;
   if (note.image_url || note.image_media_id) return "Image sticky";
   if (note.drawing_url || note.drawing_media_id) return "Drawing sticky";
@@ -91,7 +91,7 @@ export function noteTitle(note: BoardNoteLike): string {
 
 /** One-line preview of a note's body (skips the title line when a body follows). */
 export function noteSnippet(note: BoardNoteLike, maxLength = 140): string {
-  const lines = stripMediaTextBlock(note.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = stripArchivedMarker(stripMediaTextBlock(note.text ?? "")).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const body = lines.length > 1 ? lines.slice(1).join(" ") : (lines[0] ?? "");
   const collapsed = body.replace(/\s+/g, " ").trim();
   if (!collapsed) {
@@ -104,14 +104,13 @@ export function noteSnippet(note: BoardNoteLike, maxLength = 140): string {
 }
 
 export function summarizeNotes(notes: BoardNoteLike[], recentCount = 6): BoardSummary {
-  const recent = notes
-    .toSorted((a, b) => (b.z ?? 0) - (a.z ?? 0))
-    .slice(0, recentCount);
+  const live = notes.filter((n) => !isArchivedNote(n));
+  const recent = live.toSorted((a, b) => (b.z ?? 0) - (a.z ?? 0)).slice(0, recentCount);
   return {
-    total: notes.length,
-    withImage: notes.filter((n) => n.image_url || n.image_media_id).length,
-    withDrawing: notes.filter((n) => n.drawing_url || n.drawing_media_id).length,
-    withAudio: notes.filter((n) => n.audio_url || n.audio_media_id).length,
+    total: live.length,
+    withImage: live.filter((n) => n.image_url || n.image_media_id).length,
+    withDrawing: live.filter((n) => n.drawing_url || n.drawing_media_id).length,
+    withAudio: live.filter((n) => n.audio_url || n.audio_media_id).length,
     recent,
   };
 }
@@ -221,6 +220,7 @@ export function upcomingTaskNotes(notes: BoardNoteLike[], today: string, days = 
 export function extractHashtags(notes: BoardNoteLike[]): { tag: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const note of notes) {
+    if (isArchivedNote(note)) continue;
     const found = stripMediaTextBlock(note.text ?? "").match(/#[\p{L}\p{N}_][\p{L}\p{N}_-]*/gu) ?? [];
     for (const tag of new Set(found.map((t) => t.toLowerCase()))) {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
@@ -339,6 +339,35 @@ export function contactGroups(
   return [...groups.values()].toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/* ---------------- Archived stickies (declutter without deleting) ----------------
+ * A sticky carrying an exact `archived:` line is archived: hidden from the
+ * dashboard lists, search, counts, Today brief and every board view, but
+ * kept intact (pages/tags/media) until restored or deleted from the
+ * dashboard's Archived section. Same marker convention as journal:. */
+
+export function isArchivedNote(note: BoardNoteLike): boolean {
+  return (note.text ?? "").split(/\r?\n/).some((l) => l.trim().toLowerCase() === "archived:");
+}
+
+export function stripArchivedMarker(text: string): string {
+  return text.split(/\r?\n/).filter((l) => l.trim().toLowerCase() !== "archived:").join("\n").trimEnd();
+}
+
+export function archiveNoteText(text: string): string {
+  const visible = stripArchivedMarker(text);
+  return visible ? `${visible}\n\narchived:` : "archived:";
+}
+
+export function unarchiveNoteText(text: string): string { return stripArchivedMarker(text); }
+
+export function toggleArchivedText(text: string): string { return isArchivedNote({ client_key: "", text }) ? unarchiveNoteText(text) : archiveNoteText(text); }
+
+/** Stickies not archived (the default everywhere). */
+export function activeNotes(notes: BoardNoteLike[]): BoardNoteLike[] { return notes.filter((n) => !isArchivedNote(n)); }
+
+/** Archived stickies only (the dashboard Archived section). */
+export function archivedNotes(notes: BoardNoteLike[]): BoardNoteLike[] { return notes.filter((n) => isArchivedNote(n)); }
+
 /* ---------------- Contacts saved from the Contacts form ----------------
  * A saved contact is a sticky whose text carries a `contact:` marker line
  * plus email:/phone:/notes: lines (same text-marker convention as
@@ -393,10 +422,7 @@ export function contactNotes(notes: BoardNoteLike[]): ContactNote[] {
 export type JournalEntry = { key: string; dateISO: string; body: string; note: BoardNoteLike };
 
 const JOURNAL_HEADING = /^(?:📔\s*)?Journal\s*(?:[-—:]\s*(.*))?$/i;
-const JOURNAL_MONTHS = [
-  "January", "February", "March", "April", "May", "June",
-  "July", "August", "September", "October", "November", "December",
-];
+const JOURNAL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const JOURNAL_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const JOURNAL_WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -422,12 +448,7 @@ export function journalEntryText(body: string, dateISO: string): string {
 
 /** All journal entries, newest first. */
 export function journalEntries(notes: BoardNoteLike[]): JournalEntry[] {
-  return notes
-    .flatMap((n) => {
-      const entry = parseJournalNote(n);
-      return entry ? [entry] : [];
-    })
-    .toSorted((a, b) => b.dateISO.localeCompare(a.dateISO));
+  return notes.flatMap((n) => { const entry = parseJournalNote(n); return entry ? [entry] : []; }).toSorted((a, b) => b.dateISO.localeCompare(a.dateISO));
 }
 
 export function journalForDate(entries: JournalEntry[], dateISO: string): JournalEntry | null {

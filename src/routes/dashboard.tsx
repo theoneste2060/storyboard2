@@ -33,6 +33,7 @@ import {
   filterNotesByPage,
   extractHashtags,
   greetingForHour,
+  isArchivedNote,
   isImportantNote,
   isMediaFilter,
   isNoteArray,
@@ -49,6 +50,7 @@ import {
   recordField,
   searchNotes,
   summarizeNotes,
+  toggleArchivedText,
   toggleImportantText,
   toggleTaskText,
   upcomingTaskNotes,
@@ -86,6 +88,7 @@ function Dashboard() {
   const [tab, setTab] = useState<Tab>("all");
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
   const [importantOnly, setImportantOnly] = useState(false);
+  const [archivedOnly, setArchivedOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -320,28 +323,27 @@ function Dashboard() {
   }
 
   const validActivePageId = activePageId && pagesState.pages.some((pg) => pg.id === activePageId) ? activePageId : null;
-  const visibleNotes = filterNotesByPage(notes, validActivePageId, pagesState);
+  const liveNotes = notes.filter((n) => !isArchivedNote(n));
+  const visibleNotes = filterNotesByPage(archivedOnly ? notes : liveNotes, validActivePageId, pagesState);
 
   useEffect(() => {
     syncActivePage(validActivePageId);
   }, [validActivePageId, syncActivePage]);
   const summary = summarizeNotes(notes);
-  const activeFilter: ShellFilter = importantOnly ? "important" : tab === "images" ? "images" : mediaFilter;
+  const activeFilter: ShellFilter = archivedOnly ? "archived" : importantOnly ? "important" : tab === "images" ? "images" : mediaFilter;
 
   function applyShellFilter(filter: ShellFilter) {
     setReadingKey(null);
     setPage(0);
     setImportantOnly(filter === "important");
-    if (filter === "important") {
+    setArchivedOnly(filter === "archived");
+    if (filter === "important" || filter === "archived") {
       setTab("all");
       setMediaFilter("all");
     } else if (filter === "images") {
       setTab("images");
       setMediaFilter("all");
-    } else if (filter === "all") {
-      setTab("all");
-      setMediaFilter("all");
-    } else {
+    } else if (filter === "all") { setTab("all"); setMediaFilter("all"); } else {
       setTab("all");
       setMediaFilter(filter);
     }
@@ -349,6 +351,7 @@ function Dashboard() {
 
   const searched = query.trim() ? searchNotes(visibleNotes, query) : visibleNotes;
   const filtered = searched.filter((note) => {
+    if (archivedOnly ? !isArchivedNote(note) : isArchivedNote(note)) return false;
     if (importantOnly && !isImportantNote(note)) return false;
     if (tab === "images" && !noteHasImage(note)) return false;
     if (mediaFilter === "drawings" && !noteHasDrawing(note)) return false;
@@ -363,7 +366,7 @@ function Dashboard() {
     return (b.z ?? 0) - (a.z ?? 0);
   });
   function openRandomSticky() {
-    const pool = filtered.length ? filtered : notes;
+    const pool = filtered.length ? filtered : liveNotes;
     if (!pool.length) return;
     const pick = pool[Math.floor(Math.random() * pool.length)];
     if (pick) setReadingKey(pick.client_key);
@@ -390,11 +393,11 @@ function Dashboard() {
   }
 
   const namePart = email ? email.split("@")[0] : null;
-  const hashtags = extractHashtags(notes);
-  const taskCount = notes.filter((n) => parseTaskNote(n)).length;
-  const importantCount = notes.filter((n) => isImportantNote(n)).length;
-  const pageCounts = pageNoteCounts(notes, pagesState);
-  const upcoming = upcomingTaskNotes(notes, localDateString(), 14);
+  const hashtags = extractHashtags(liveNotes);
+  const taskCount = liveNotes.filter((n) => parseTaskNote(n)).length;
+  const importantCount = liveNotes.filter((n) => isImportantNote(n)).length;
+  const pageCounts = pageNoteCounts(liveNotes, pagesState);
+  const upcoming = upcomingTaskNotes(liveNotes, localDateString(), 14);
 
   return (
     <AppShell
@@ -414,7 +417,7 @@ function Dashboard() {
       noteCount={status === "ready" ? summary.total : undefined}
       imageCount={summary.withImage}
       taskCount={taskCount}
-      importantCount={importantCount}
+      importantCount={importantCount} archivedCount={notes.length - liveNotes.length}
       hashtags={hashtags}
       pages={pagesState.pages}
       activePageId={validActivePageId}
@@ -438,6 +441,7 @@ function Dashboard() {
             onDuplicate={() => void duplicateNote(reading)} onDelete={() => void deleteNotes([reading.client_key])}
             onToggleTask={(note) => void toggleTask(note)}
             onToggleImportant={(note) => void toggleImportant(note)}
+            onToggleArchived={(note) => void toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleArchivedText, { done: isArchivedNote(note) ? "Restored to your board." : "Archived \u2014 find it under Library \u2192 Archived.", fail: "Could not update. Try again from the board." })}
             onSaveMediaText={(kind, value) => void saveNoteMediaText({ postBoard, setBusy, setNotice }, reading, kind, value)}
           />
         )}
@@ -518,7 +522,7 @@ function Dashboard() {
               upcoming={upcoming}
               onRandom={openRandomSticky}
             />
-            <TodayBrief notes={notes} today={localDateString()} onOpen={(note) => setReadingKey(note.client_key)} />
+            <TodayBrief notes={liveNotes} today={localDateString()} onOpen={(note) => setReadingKey(note.client_key)} />
 
             <InboxToolbar
               allPageSelected={allPageSelected}

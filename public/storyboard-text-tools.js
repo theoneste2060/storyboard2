@@ -11,7 +11,7 @@ export function noteHashtags(note) {
 }
 export function extractHashtags(notes) {
     const counts = new Map();
-    (notes || []).forEach(function (n) {
+    (notes || []).filter(function (n) { return !isArchivedNote(n); }).forEach(function (n) {
         noteHashtags(n).forEach(function (tag) { counts.set(tag, (counts.get(tag) || 0) + 1); });
     });
     return [...counts.entries()]
@@ -594,20 +594,23 @@ export function recurrenceSpawnForCompletion(previousText, nextText, today) {
 const JOURNAL_HEADING_RE = /^(?:📔\s*)?\s*Journal\s*(?:[-\u2014:]\s*(.*))?$/i;
 export function parseJournalNote(note) {
     const lines = ((note && note.text) || "").split("\n");
-    const headingIndex = lines.findIndex(function (l) { return JOURNAL_HEADING_RE.test(l.trim()); });
-    const markerIndex = lines.findIndex(function (l) { return l.trim().toLowerCase() === "journal:"; });
-    if (headingIndex < 0 && markerIndex < 0)
-        return null;
-    const headingLine = headingIndex >= 0 ? (lines[headingIndex] || "") : "";
-    const headingDate = (/\d{4}-\d{2}-\d{2}/.exec(headingLine) || [])[0] || null;
-    const ownDate = note && note.date && /^\d{4}-\d{2}-\d{2}$/.test(note.date) ? note.date : null;
-    const dateISO = ownDate || headingDate;
-    if (!dateISO)
-        return null;
+    const headingIndex = lines.findIndex(function (l) { return JOURNAL_HEADING_RE.test(l.trim()); }); const markerIndex = lines.findIndex(function (l) { return l.trim().toLowerCase() === "journal:"; });
+    if (headingIndex < 0 && markerIndex < 0) return null;
+    const headingLine = headingIndex >= 0 ? (lines[headingIndex] || "") : ""; const headingDate = (/\d{4}-\d{2}-\d{2}/.exec(headingLine) || [])[0] || null;
+    const ownDate = note && note.date && /^\d{4}-\d{2}-\d{2}$/.test(note.date) ? note.date : null; const dateISO = ownDate || headingDate;
+    if (!dateISO) return null;
     const start = markerIndex >= 0 ? markerIndex : headingIndex;
     return { key: note.client_key, dateISO: dateISO, body: lines.slice(start + 1).join("\n").trim(), note: note };
 }
-export function journalEntryText(body, dateISO) {
-    const clean = (body || "").trim();
+export function journalEntryText(body, dateISO) { const clean = (body || "").trim();
     return clean ? "📔 Journal \u2014 " + dateISO + "\njournal:\n" + clean : "📔 Journal \u2014 " + dateISO + "\njournal:";
 }
+
+/* ---------- archived stickies: exact `archived:` line (mirrors src/lib/dashboard.ts) ---------- */
+export function isArchivedNote(note) { return ((note && note.text) || "").split("\n").some(function (l) { return l.trim().toLowerCase() === "archived:"; }); }
+export function stripArchivedMarker(text) { return (text || "").split("\n").filter(function (l) { return l.trim().toLowerCase() !== "archived:"; }).join("\n").trimEnd(); }
+export function archiveNoteText(text) { const visible = stripArchivedMarker(text || "");
+    return visible ? visible + "\n\narchived:" : "archived:";
+}
+export function unarchiveNoteText(text) { return stripArchivedMarker(text || ""); }
+export function toggleArchivedText(text) { return isArchivedNote({ text: text || "" }) ? unarchiveNoteText(text || "") : archiveNoteText(text || ""); }

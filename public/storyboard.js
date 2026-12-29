@@ -1,7 +1,7 @@
 import { creationDate, duplicateFields, textPosition, setTextPosition, removeAttachment } from './storyboard-note-state.js';
 import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes } from './storyboard-sync-state.js';
 import { initializeZoom } from './storyboard-zoom.js';
-import { initializeBoardChrome, toggleTaskText } from './storyboard-chrome.js';
+import { initializeBoardChrome, toggleArchivedText, toggleTaskText } from './storyboard-chrome.js';
 import { createRecurrenceSpawner } from './storyboard-recurrence.js';
 import { createNotePageSelect } from './storyboard-pages.js';
 import { initializeMedia } from './storyboard-media.js';
@@ -148,26 +148,26 @@ function noteEl(n) {
     colorBtn.textContent = "🎨";
     colorBtn.addEventListener("click", function (ev) { ev.stopPropagation(); cycleColor(n); });
     const delBtn = document.createElement("button");
-    delBtn.className = "iconbtn";
-    delBtn.title = "Delete sticky";
-    delBtn.setAttribute("aria-label", delBtn.title);
-    delBtn.textContent = "✕";
+    delBtn.className = "iconbtn"; delBtn.title = "Delete sticky";
+    delBtn.setAttribute("aria-label", delBtn.title); delBtn.textContent = "✕";
     delBtn.addEventListener("click", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); deleteNote(n); });
     const lockBtn = document.createElement("button");
-    lockBtn.className = "iconbtn";
-    lockBtn.title = n.locked ? "Unlock sticky" : "Lock sticky (prevents accidental edit/delete)";
-    lockBtn.setAttribute("aria-label", lockBtn.title);
-    lockBtn.textContent = n.locked ? "🔒" : "🔓";
+    lockBtn.className = "iconbtn"; lockBtn.title = n.locked ? "Unlock sticky" : "Lock sticky (prevents accidental edit/delete)";
+    lockBtn.setAttribute("aria-label", lockBtn.title); lockBtn.textContent = n.locked ? "🔒" : "🔓";
     lockBtn.addEventListener("click", function (ev) { ev.stopPropagation(); toggleLock(n); });
     const dupBtn = document.createElement("button");
-    dupBtn.className = "iconbtn";
-    dupBtn.title = "Duplicate sticky";
-    dupBtn.setAttribute("aria-label", dupBtn.title);
-    dupBtn.textContent = "⧉";
+    dupBtn.className = "iconbtn"; dupBtn.title = "Duplicate sticky";
+    dupBtn.setAttribute("aria-label", dupBtn.title); dupBtn.textContent = "⧉";
     dupBtn.addEventListener("click", function (ev) { ev.stopPropagation(); duplicateNote(n); });
+    const archBtn = document.createElement("button");
+    archBtn.className = "iconbtn"; archBtn.title = "Archive sticky (hide everywhere; restore from dashboard \u2192 Archived)";
+    archBtn.setAttribute("aria-label", archBtn.title);
+    archBtn.textContent = "🗄";
+    archBtn.addEventListener("click", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); n.text = toggleArchivedText(n.text || ""); render(); scheduleSync(); setStatus("\u25cf Sticky archived \u2014 find it in the dashboard under Library \u2192 Archived"); });
     head.appendChild(colorBtn);
     head.appendChild(lockBtn);
     head.appendChild(dupBtn);
+    head.appendChild(archBtn);
     head.appendChild(delBtn);
     el.appendChild(head);
     makeDraggable(el, head, n);
@@ -316,12 +316,7 @@ function addRemoval(preview, note, kind, label) {
     });
     preview.appendChild(button);
 }
-function toggleLock(n) {
-    n.locked = !n.locked;
-    render();
-    scheduleSync();
-    setStatus(n.locked ? "🔒 Sticky locked" : "🔓 Sticky unlocked");
-}
+function toggleLock(n) { n.locked = !n.locked; render(); scheduleSync(); setStatus(n.locked ? "🔒 Sticky locked" : "🔓 Sticky unlocked"); }
 function duplicateNote(n) {
     const copy = addNote(duplicateFields(n));
     if (boardChrome && boardChrome.assignNotePage && boardChrome.getNotePageId) boardChrome.assignNotePage(copy.client_key, boardChrome.getNotePageId(n.client_key));

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  Archive,
   ChevronDown,
   Folder,
   Image as ImageIcon,
@@ -29,7 +30,7 @@ import { InstallAppButton } from "@/components/layout/pwa-install";
 import type { BoardPage } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
 
-export type ShellFilter = "all" | "images" | "drawings" | "audio" | "locked" | "tasks" | "important";
+export type ShellFilter = "all" | "images" | "drawings" | "audio" | "locked" | "tasks" | "important" | "archived";
 
 type AppShellProps = {
   children: ReactNode;
@@ -51,6 +52,7 @@ type AppShellProps = {
   imageCount?: number | undefined;
   taskCount?: number | undefined;
   importantCount?: number | null | undefined;
+  archivedCount?: number | undefined;
   hashtags?: { tag: string; count: number }[] | undefined;
   onTag?: (tag: string) => void;
   /** Board pages (Main + user pages) linked in the sidebar Pages menu. */
@@ -267,6 +269,7 @@ export function AppShell({
   imageCount,
   taskCount,
   importantCount,
+  archivedCount,
   hashtags,
   onTag,
   pages,
@@ -490,6 +493,10 @@ export function AppShell({
                 />{" "}
                 Important
                 <NavCount value={importantCount} />
+              </button>
+              <button type="button" onClick={() => onFilter?.("archived")} className={navItemClass(activeFilter === "archived")}>
+                <Archive className="size-5 shrink-0" aria-hidden="true" /> Archived
+                <NavCount value={archivedCount} />
               </button>
             </nav>
           </SidebarSection>

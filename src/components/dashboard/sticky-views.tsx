@@ -3,6 +3,8 @@ import {
   FileText,
   FileArchive,
   ExternalLink,
+  Archive,
+  ArchiveRestore,
   ArrowLeft,
   ArrowUpRight,
   Copy,
@@ -20,7 +22,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
+  isArchivedNote,
   isImportantNote,
+  stripArchivedMarker,
   noteHasAudio,
   parseDriveFileRef,
   youtubeIdFromText,
@@ -229,6 +233,11 @@ export function StickyRow({
           ★
         </span>
       )}
+      {isArchivedNote(note) && (
+        <span className="shrink-0 text-slate-400" title="Archived" aria-label="Archived">
+          <Archive className="size-4" aria-hidden="true" />
+        </span>
+      )}
       <span
         aria-hidden="true"
         className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-slate-700"
@@ -294,6 +303,7 @@ export function ReadingView({
   onDelete,
   onToggleTask,
   onToggleImportant,
+  onToggleArchived,
   onSaveMediaText,
 }: {
   note: BoardNoteLike;
@@ -303,18 +313,19 @@ export function ReadingView({
   onDelete: () => void;
   onToggleTask?: (note: BoardNoteLike) => void;
   onToggleImportant?: (note: BoardNoteLike) => void;
+  onToggleArchived?: (note: BoardNoteLike) => void;
   onSaveMediaText?: (kind: MediaTextKind, text: string) => void;
 }) {
   const task = parseTaskNote(note);
   const taskDue = task ? parseTaskDue(note) : null;
   const recurrence = task ? parseRecurrence(note.text ?? "") : null;
   const todayIso = localDateString();
-  const displayText = stripMediaTextBlock(
+  const displayText = stripArchivedMarker(stripMediaTextBlock(
     (note.text ?? "")
       .split("\n")
       .filter((line) => !line.trim().toLowerCase().startsWith("drive-file:"))
       .join("\n"),
-  ).trim();
+  )).trim();
   const youtubeId = youtubeIdFromText(note.text);
   const driveRef = parseDriveFileRef(note.text);
   const mediaKind = parseMediaText(note)?.kind ?? mediaTextKindForNote(note);
@@ -342,6 +353,12 @@ export function ReadingView({
         {onToggleImportant && (
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onToggleImportant(note)}>
             {isImportantNote(note) ? "★ Important" : "☆ Mark important"}
+          </Button>
+        )}
+        {onToggleArchived && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onToggleArchived(note)}>
+            {isArchivedNote(note) ? <ArchiveRestore className="size-4" aria-hidden="true" /> : <Archive className="size-4" aria-hidden="true" />}
+            {isArchivedNote(note) ? "Unarchive" : "Archive"}
           </Button>
         )}
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onDuplicate}>

@@ -4,17 +4,13 @@
 // loaded notes, zoom + background controls, JSON export/import, templates,
 // fullscreen, undo (delete + text edits) over real counts/dates.
 import { initializeBoardPages } from './storyboard-pages.js';
-import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, stripMediaTextBlock } from './storyboard-text-tools.js';
+import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, stripArchivedMarker, isArchivedNote, stripMediaTextBlock } from './storyboard-text-tools.js';
 import { createCalendarView } from './storyboard-calendar.js';
 import { createKanbanDrag } from './storyboard-kanban-dnd.js';
-export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, hasMediaText, journalEntryText, parseJournalNote, parseMediaText, stripMediaTextBlock, withMediaText, recurrenceSpawnForCompletion } from './storyboard-text-tools.js';
+export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, archiveNoteText, hasMediaText, isArchivedNote, journalEntryText, parseJournalNote, stripArchivedMarker, toggleArchivedText, unarchiveNoteText, parseMediaText, stripMediaTextBlock, withMediaText, recurrenceSpawnForCompletion } from './storyboard-text-tools.js';
 
-export function noteHasImage(n) {
-    return !!(n && (n.image_media_id || n.image_url || n.image_data));
-}
-export function noteHasDrawing(n) {
-    return !!(n && (n.drawing_media_id || n.drawing_url || n.drawing_data));
-}
+export function noteHasImage(n) { return !!(n && (n.image_media_id || n.image_url || n.image_data)); }
+export function noteHasDrawing(n) { return !!(n && (n.drawing_media_id || n.drawing_url || n.drawing_data)); }
 export function noteHasAudio(n) {
     return !!(n && (n.audio_media_id || n.audio_url || n.audio_data));
 }
@@ -24,9 +20,18 @@ export function noteMatchesQuery(n, query) {
         return true;
     return ((n && n.text) || "").toLowerCase().includes(q);
 }
-export function filterNotes(notes, { query = "", filter = "all" } = {}) { return (notes || []).filter(function (n) { if (filter === "images" && !noteHasImage(n)) return false; return noteMatchesQuery(n, query); }); }
-export function computeBoardStats(notes) { const list = notes || []; return { notes: list.length, images: list.filter(noteHasImage).length, drawings: list.filter(noteHasDrawing).length, audio: list.filter(noteHasAudio).length, locked: list.filter(function (n) { return !!n.locked; }).length }; }
-export function noteTitle(n) { const lines = stripMediaTextBlock((n && n.text) || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean); return lines.length ? lines[0] : "Untitled sticky"; }
+export function filterNotes(notes, { query = "", filter = "all" } = {}) {
+    return (notes || []).filter(function (n) {
+        const archived = isArchivedNote(n);
+        if (filter === "archived" ? !archived : archived)
+            return false;
+        if (filter === "images" && !noteHasImage(n))
+            return false;
+        return noteMatchesQuery(n, query);
+    });
+}
+export function computeBoardStats(notes) { const list = (notes || []).filter(function (n) { return !isArchivedNote(n); }); return { notes: list.length, images: list.filter(noteHasImage).length, drawings: list.filter(noteHasDrawing).length, audio: list.filter(noteHasAudio).length, locked: list.filter(function (n) { return !!n.locked; }).length }; }
+export function noteTitle(n) { const lines = stripArchivedMarker(stripMediaTextBlock((n && n.text) || "")).split("\n").map(function (l) { return l.trim(); }).filter(Boolean); return lines.length ? lines[0] : "Untitled sticky"; }
 
 
 const BG_KEY = "sticky_storyboard_bg_v1";
