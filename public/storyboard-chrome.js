@@ -66,7 +66,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
     const undoTracker = createUndoTracker();
     const pagesStore = createPagesStore((function () { try { return localStorage; } catch { return null; } })());
     const pagesUI = initializeBoardPages({ $, pagesStore: pagesStore, getNotes: getNotes, apply: apply, setStatus: setStatus, initialPageId: initialParams.get("page") || "", onStructureChange: function () { if (onPagesChanged) onPagesChanged(); else apply(); } });
-    const calendarView = createCalendarView({ altView: altView, noteTitle: noteTitle, jumpToFreeform: jumpToFreeform, todayLocal: todayLocal, renderAltView: function () { renderAltView(); } });
+    const calendarView = createCalendarView({ altView: altView, noteTitle: noteTitle, jumpToFreeform: jumpToFreeform, todayLocal: todayLocal, addDatedNote: addCalendarNote, renderAltView: function () { renderAltView(); } });
     let tplMenu = null;
 
     function matches(n) {
@@ -81,6 +81,34 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             const n = byKey.get(el.dataset.key);
             el.style.display = n && matches(n) ? "" : "none";
         });
+    }
+    function addCalendarNote(date) {
+        if (!addTemplateNote)
+            return;
+        const n = addTemplateNote({ text: "", date: date });
+        if (n) {
+            jumpToFreeform(n);
+            // The board re-renders when the sync lands (~1s later), which
+            // replaces the note DOM and drops focus — keep re-focusing while
+            // focus fell back to <body>, but stop if the user clicked away.
+            let tries = 0;
+            let focusedOnce = false;
+            const timer = setInterval(function () {
+                const ta = board.querySelector('.note[data-key="' + n.client_key + '"] textarea');
+                if (ta && document.activeElement !== ta) {
+                    if (focusedOnce && document.activeElement !== document.body) {
+                        clearInterval(timer);
+                        return;
+                    }
+                    ta.focus();
+                }
+                if (ta && document.activeElement === ta)
+                    focusedOnce = true;
+                tries += 1;
+                if (tries > 30)
+                    clearInterval(timer);
+            }, 100);
+        }
     }
     function jumpToFreeform(n) {
         setView("freeform");

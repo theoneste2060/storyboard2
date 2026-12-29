@@ -265,10 +265,10 @@ export function noteHasAudio(note: BoardNoteLike): boolean {
   return !!(note.audio_url || note.audio_media_id);
 }
 
-export type DashboardAppView = "files" | "watch" | "contacts";
+export type DashboardAppView = "files" | "watch" | "contacts" | "messages";
 
 export function parseAppView(value: unknown): DashboardAppView | null {
-  return value === "files" || value === "watch" || value === "contacts" ? value : null;
+  return value === "files" || value === "watch" || value === "contacts" || value === "messages" ? value : null;
 }
 
 /** Notes carrying any media attachment (Drive-like file library). */
@@ -314,6 +314,50 @@ export function contactGroups(
     });
   });
   return [...groups.values()].toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+/* ---------------- Contacts saved from the Contacts form ----------------
+ * A saved contact is a sticky whose text carries a `contact:` marker line
+ * plus email:/phone:/notes: lines (same text-marker convention as
+ * drive-file:<id>:<kind>). The Contacts page parses them back out, and the
+ * stickies sync/show up on the board like everything else. */
+
+export type ContactInput = { name: string; email: string; phone: string; notes: string };
+export type ContactNote = ContactInput & { key: string };
+
+export function contactNoteText(input: ContactInput): string {
+  const lines = [`\u{1F464} ${input.name.trim()}`, "contact:"];
+  if (input.email.trim()) lines.push(`email: ${input.email.trim()}`);
+  if (input.phone.trim()) lines.push(`phone: ${input.phone.trim()}`);
+  if (input.notes.trim()) lines.push(`notes: ${input.notes.trim()}`);
+  return lines.join("\n");
+}
+
+export function parseContactNote(note: BoardNoteLike): ContactNote | null {
+  const lines = (note.text ?? "").split("\n");
+  if (!lines.some((l) => l.trim().toLowerCase() === "contact:")) return null;
+  const nameLine = lines.find((l) => l.trim() && l.trim().toLowerCase() !== "contact:") ?? "";
+  const name = nameLine.replace(/^\u{1F464}\s*/u, "").trim() || "Contact";
+  let email = "";
+  let phone = "";
+  let notes = "";
+  lines.forEach((line, i) => {
+    const trimmed = line.trim();
+    const emailMatch = /^email:\s*(.*)$/i.exec(trimmed);
+    const phoneMatch = /^phone:\s*(.*)$/i.exec(trimmed);
+    const notesMatch = /^notes:\s*(.*)$/i.exec(trimmed);
+    if (emailMatch) email = (emailMatch[1] ?? "").trim();
+    else if (phoneMatch) phone = (phoneMatch[1] ?? "").trim();
+    else if (notesMatch) notes = [(notesMatch[1] ?? "").trim(), ...lines.slice(i + 1)].join("\n").trim();
+  });
+  return { key: note.client_key, name, email, phone, notes };
+}
+
+export function contactNotes(notes: BoardNoteLike[]): ContactNote[] {
+  return notes
+    .map(parseContactNote)
+    .filter((c): c is ContactNote => c !== null)
+    .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 /* ---------------- Board pages (shared with the freeform board) ----------------

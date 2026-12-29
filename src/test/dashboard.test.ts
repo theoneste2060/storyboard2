@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   contactGroups,
+  contactNoteText,
+  contactNotes,
+  parseContactNote,
   mediaFileNotes,
   parseAppView,
   watchNotes,
@@ -127,6 +130,7 @@ describe("dashboard app views (dock)", () => {
     expect(parseAppView("files")).toBe("files");
     expect(parseAppView("watch")).toBe("watch");
     expect(parseAppView("contacts")).toBe("contacts");
+    expect(parseAppView("messages")).toBe("messages");
     expect(parseAppView("calendar")).toBeNull();
     expect(parseAppView("")).toBeNull();
     expect(parseAppView(null)).toBeNull();
@@ -154,5 +158,32 @@ describe("dashboard app views (dock)", () => {
       { tag: "#Shopping", count: 1, titles: ["Buy milk #Shopping #family"] },
     ]);
     expect(contactGroups([])).toEqual([]);
+  });
+
+  it("round-trips a saved contact through its sticky text", () => {
+    const text = contactNoteText({
+      name: "Ana Kigali",
+      email: "ana@example.com",
+      phone: "+250 700 000 000",
+      notes: "Met at Bigogwe\n#family",
+    });
+    expect(text.split("\n")[1]).toBe("contact:");
+    expect(parseContactNote({ client_key: "c1", text })).toEqual({
+      key: "c1",
+      name: "Ana Kigali",
+      email: "ana@example.com",
+      phone: "+250 700 000 000",
+      notes: "Met at Bigogwe\n#family",
+    });
+  });
+
+  it("contactNotes keeps only contact-marked stickies, sorted by name", () => {
+    const saved = contactNotes([
+      { client_key: "x", text: "Ordinary note" },
+      { client_key: "b", text: contactNoteText({ name: "Bob", email: "", phone: "", notes: "" }) },
+      { client_key: "a", text: contactNoteText({ name: "Ana", email: "ana@x.com", phone: "", notes: "" }) },
+    ]);
+    expect(saved.map((c) => c.name)).toEqual(["Ana", "Bob"]);
+    expect(parseContactNote({ client_key: "x", text: "Ordinary note" })).toBeNull();
   });
 });

@@ -4,10 +4,12 @@ import { Image as ImageIcon, Inbox } from "lucide-react";
 
 import { AppShell, type ShellFilter } from "@/components/layout/app-shell";
 import { ComposeCard, ReadingView, StickyRow } from "@/components/dashboard/sticky-views";
-import { ContactsView, FilesView, PagesChipsRow, WatchView } from "@/components/dashboard/google-app-views";
+import { FilesView, MessagesView, PagesChipsRow, WatchView } from "@/components/dashboard/google-app-views";
+import { ContactsView } from "@/components/dashboard/contacts-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
 import {
+  createDashboardSticky,
   saveLinkToBoard,
   uploadFilesToBoard,
   uploadScyllaFile,
@@ -18,6 +20,7 @@ import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
   buildQuickCaptureNote,
+  contactNoteText,
   filterNotesByPage,
   extractHashtags,
   greetingForHour,
@@ -40,6 +43,7 @@ import {
   toggleTaskText,
   upcomingTaskNotes,
   type BoardNoteLike,
+  type ContactInput,
   type DashboardAppView,
 } from "@/lib/dashboard";
 
@@ -232,6 +236,15 @@ function Dashboard() {
     );
   }
 
+  async function handleAddContact(input: ContactInput) {
+    if (busy || status !== "ready") return;
+    setBusy(true);
+    setNotice(null);
+    const key = await createDashboardSticky(createDeps(), contactNoteText(input));
+    setBusy(false);
+    setNotice(key ? `Contact \u201c${input.name.trim()}\u201d saved.` : "Could not save the contact. Try again.");
+  }
+
   function createFolder(name: string) {
     createBoardFolder(name);
     setNotice(`Folder “${name}” created — files you add now land in it.`);
@@ -422,6 +435,26 @@ function Dashboard() {
           <PagesChipsRow pages={pagesState.pages} activePageId={validActivePageId} onSelectPage={selectBoardPage} />
         )}
 
+        {status === "ready" && !reading && appView && notice && (
+          <p role="status" className="mb-3 text-sm text-slate-600">
+            {notice}
+          </p>
+        )}
+
+        {status === "ready" && !reading && appView === "messages" && (
+          <MessagesView
+            notes={sorted}
+            selectedKeys={selectedKeys}
+            onToggleKey={toggleKey}
+            onOpen={(note) => setReadingKey(note.client_key)}
+            onToggleTask={(note) => void toggleTask(note)}
+            onAddNew={() => setComposeOpen(true)}
+            onScreenshot={askScreenshot}
+            busy={busy}
+            onBack={() => setAppView(null)}
+          />
+        )}
+
         {status === "ready" && !reading && appView === "files" && (
           <FilesView
             notes={visibleNotes}
@@ -456,6 +489,10 @@ function Dashboard() {
               setPage(0);
               setAppView(null);
             }}
+            onAddContact={(input) => void handleAddContact(input)}
+            onDeleteContact={(key) => void deleteNotes([key])}
+            onOpen={(note) => setReadingKey(note.client_key)}
+            busy={busy}
           />
         )}
 

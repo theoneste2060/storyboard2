@@ -20,8 +20,8 @@ import {
 
 export function pageChipClass(active: boolean): string {
   return active
-    ? "rounded-full bg-[#d3e3fd] px-3.5 py-1.5 text-sm font-medium text-blue-950"
-    : "rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50";
+    ? "inline-flex items-center gap-1.5 rounded-full bg-[#d3e3fd] px-3.5 py-1.5 text-sm font-medium text-blue-950"
+    : "inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50";
 }
 
 export function useBoardPages(onActivePageChange: (pageId: string | null) => void) {

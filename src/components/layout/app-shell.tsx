@@ -113,7 +113,8 @@ export function AppDock({
       const params = new URLSearchParams(window.location.search);
       setPageParam(params.get("page"));
       const view = params.get("view");
-      if (view === "files") setCurrent("drive");
+      if (view === "messages") setCurrent("messages");
+      else if (view === "files") setCurrent("drive");
       else if (view === "watch") setCurrent("youtube");
       else if (view === "contacts") setCurrent("contacts");
       else if (view === "calendar") setCurrent("calendar");
@@ -139,7 +140,7 @@ export function AppDock({
         showOnMobile ? "flex" : "hidden md:flex",
       )}
     >
-      <a href={withPage("/dashboard")} title="Messages — your inbox" className={itemClass}>
+      <a href={withPage("/dashboard?view=messages")} title="Messages — your messages" className={itemClass}>
         <BrandSvg {...MESSAGES_LOGO} label="Google Messages" /> Messages
         {dot("messages")}
       </a>

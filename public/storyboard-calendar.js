@@ -2,7 +2,7 @@ import { buildCalendarGrid, buildDayAgenda, buildWeekGrid, buildYearGrid, shiftD
 
 /* Calendar alt-view: year / month / week / day scales over the board's dated stickies. */
 export function createCalendarView(deps) {
-    const { altView, noteTitle, jumpToFreeform, todayLocal } = deps;
+    const { altView, noteTitle, jumpToFreeform, todayLocal, addDatedNote } = deps;
     let calAnchor = null;
     let calView = "month";
     function calChip(n) {
@@ -54,7 +54,14 @@ export function createCalendarView(deps) {
         todayBtn.textContent = "Today";
         todayBtn.title = "Jump to today";
         todayBtn.addEventListener("click", function () { calAnchor = todayLocal(); deps.renderAltView(); });
-        bar.append(seg, prev, label, next, todayBtn);
+        const addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.className = "cal-add";
+        addBtn.textContent = "+ Add new";
+        addBtn.title = "New activity on " + calAnchor;
+        addBtn.setAttribute("aria-label", "Add new activity on " + calAnchor);
+        addBtn.addEventListener("click", function () { if (addDatedNote) addDatedNote(calAnchor); });
+        bar.append(seg, prev, label, next, todayBtn, addBtn);
         altView.appendChild(bar);
         if (calView === "year")
             renderCalendarYear(list, label);

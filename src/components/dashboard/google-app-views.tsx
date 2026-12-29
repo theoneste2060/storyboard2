@@ -2,6 +2,7 @@ import { useRef, type ReactNode } from "react";
 import {
   Archive,
   ArrowLeft,
+  Camera,
   Clapperboard,
   ExternalLink,
   FileArchive,
@@ -10,16 +11,17 @@ import {
   FolderPlus,
   Image as ImageIcon,
   ImagePlus,
+  LayoutGrid,
   Link2,
   Mic,
   PenLine,
   Play,
-  Upload,
+  Plus,
 } from "lucide-react";
 
 import { pageChipClass } from "@/components/dashboard/use-board-pages";
+import { StickyRow } from "@/components/dashboard/sticky-views";
 import {
-  contactGroups,
   driveFileKind,
   mediaFileNotes,
   noteTitle,
@@ -34,8 +36,9 @@ import {
 /**
  * Google-app-style sections for the floating dock, all over real board data:
  * Drive-like Files (media library with folders = board pages), YouTube-like
- * Watch (theater grid of links/screenshots/videos), Contacts-like directory
- * derived from #hashtag labels. Messages is the dashboard inbox itself;
+ * Watch (theater grid of links/screenshots/videos), a dedicated Messages
+ * page (the inbox list with compose + screenshot), and Contacts (saved
+ * contact stickies from the form plus a directory derived from #hashtags).
  * Calendar is the board calendar view.
  */
 
@@ -84,7 +87,7 @@ function MediaBadge({ note }: { note: BoardNoteLike }) {
   }
 }
 
-function AppViewHeader({
+export function AppViewHeader({
   title,
   subtitle,
   onBack,
@@ -122,8 +125,11 @@ function EmptyState({ children }: { children: string }) {
   );
 }
 
-const actionButtonClass =
+export const actionButtonClass =
   "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50";
+
+export const primaryButtonClass =
+  "inline-flex items-center gap-1.5 rounded-full bg-[#0b57d0] px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#0842a3] disabled:opacity-50";
 
 export function FilesView({
   notes,
@@ -173,13 +179,8 @@ export function FilesView({
             <button type="button" onClick={handleNewFolder} className={actionButtonClass}>
               <FolderPlus className="size-4" aria-hidden="true" /> New folder
             </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0b57d0] px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#0842a3] disabled:opacity-50"
-            >
-              <Upload className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Add files"}
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading} className={primaryButtonClass}>
+              <Plus className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Add new"}
             </button>
             <input
               ref={fileInputRef}
@@ -224,7 +225,7 @@ export function FilesView({
       </div>
       {files.length === 0 ? (
         <EmptyState>
-          No files here yet — use “Add files” to upload documents, images, zip folders, videos or audio.
+          No files here yet — use “Add new” to upload documents, images, zip folders, videos or audio.
         </EmptyState>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -330,13 +331,11 @@ export function WatchView({
             <button type="button" onClick={handleAddLink} disabled={uploading} className={actionButtonClass}>
               <Link2 className="size-4" aria-hidden="true" /> Add link
             </button>
-            <button
-              type="button"
-              onClick={() => shotInputRef.current?.click()}
-              disabled={uploading}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[#0b57d0] px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#0842a3] disabled:opacity-50"
-            >
+            <button type="button" onClick={() => shotInputRef.current?.click()} disabled={uploading} className={actionButtonClass}>
               <ImagePlus className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Add screenshot"}
+            </button>
+            <button type="button" onClick={handleAddLink} disabled={uploading} className={primaryButtonClass}>
+              <Plus className="size-4" aria-hidden="true" /> Add new
             </button>
             <input
               ref={shotInputRef}
@@ -352,7 +351,7 @@ export function WatchView({
       />
       {videos.length === 0 ? (
         <EmptyState>
-          Nothing to watch yet — add a YouTube link, upload a screenshot, or attach a video or voice note to a sticky.
+          Nothing to watch yet — use “Add new” to save a YouTube link, upload a screenshot, or attach a video or voice note to a sticky.
         </EmptyState>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -399,53 +398,62 @@ export function WatchView({
   );
 }
 
-export function ContactsView({
+export function MessagesView({
   notes,
+  selectedKeys,
+  onToggleKey,
+  onOpen,
+  onToggleTask,
+  onAddNew,
+  onScreenshot,
+  busy = false,
   onBack,
-  onTag,
 }: {
   notes: BoardNoteLike[];
+  selectedKeys: string[];
+  onToggleKey: (key: string) => void;
+  onOpen: (note: BoardNoteLike) => void;
+  onToggleTask: (note: BoardNoteLike) => void;
+  onAddNew: () => void;
+  onScreenshot: () => void;
+  busy?: boolean;
   onBack: () => void;
-  onTag: (tag: string) => void;
 }) {
-  const groups = contactGroups(notes);
   return (
-    <section aria-label="Contacts">
+    <section aria-label="Messages">
       <AppViewHeader
-        title="Contacts"
-        subtitle="Your people & topics, gathered from #hashtags in your stickies — tap one to filter the inbox."
+        title="Messages"
+        subtitle="All your stickies as messages — tap one to read it, or screenshot the important ones."
         onBack={onBack}
-      />
-      {groups.length === 0 ? (
-        <EmptyState>No contacts yet — add #hashtags (like #work or #family) to sticky text and they appear here as contacts.</EmptyState>
-      ) : (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          {groups.map((group) => (
-            <button
-              key={group.tag}
-              type="button"
-              onClick={() => onTag(group.tag)}
-              className="flex w-full items-center gap-4 border-b border-slate-100 px-4 py-3.5 text-left last:border-b-0 hover:bg-slate-50"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#d3e3fd] text-base font-semibold text-blue-900"
-              >
-                {(group.tag.replace("#", "")[0] ?? "#").toUpperCase()}
-              </span>
-              <span className="min-w-0">
-                <span className="block font-medium text-slate-900">{group.tag}</span>
-                <span className="block truncate text-sm text-slate-500">
-                  {group.titles.join(" · ") || "No stickies"}
-                </span>
-              </span>
-              <span className="ml-auto shrink-0 text-xs text-slate-500">
-                {group.count} {group.count === 1 ? "sticky" : "stickies"}
-              </span>
+        actions={
+          <>
+            <button type="button" onClick={onScreenshot} disabled={busy} className={actionButtonClass}>
+              <Camera className="size-4" aria-hidden="true" /> Screenshot
             </button>
-          ))}
-        </div>
-      )}
+            <button type="button" onClick={onAddNew} className={primaryButtonClass}>
+              <Plus className="size-4" aria-hidden="true" /> Add new
+            </button>
+          </>
+        }
+      />
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        {notes.length === 0 ? (
+          <p className="px-5 py-10 text-center text-sm text-slate-500">
+            No messages match. Clear the search or pick another page above — or use “Add new” to write one.
+          </p>
+        ) : (
+          notes.map((note) => (
+            <StickyRow
+              key={note.client_key}
+              note={note}
+              selected={selectedKeys.includes(note.client_key)}
+              onToggle={() => onToggleKey(note.client_key)}
+              onOpen={() => onOpen(note)}
+              onToggleTask={(n) => onToggleTask(n)}
+            />
+          ))
+        )}
+      </div>
     </section>
   );
 }
@@ -468,7 +476,7 @@ export function PagesChipsRow({
         aria-pressed={activePageId === null}
         className={pageChipClass(activePageId === null)}
       >
-        All pages
+        <LayoutGrid className="size-4" aria-hidden="true" /> All pages
       </button>
       {pages.map((page) => (
         <button
