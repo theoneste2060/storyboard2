@@ -1,17 +1,17 @@
 # Story-Board — Feature Checklist
 
-**Progress: 64 / 80 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 65 / 80 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
-## Phase 0 — Audit & foundations — 6/9
+## Phase 0 — Audit & foundations — 7/9
 
 - [x] Phase 0 technical audit A–N written (`docs/phase-0-technical-audit.md`)
 - [x] Node pinned: `.nvmrc` 22.24.0 + `engines >=22.18`
 - [x] `.env.example` template; `.env*` gitignored (verified with git check-ignore)
 - [x] CI workflow file added (typecheck/lint/test/build) — not yet run on GitHub
 - [x] Bun lockfile canonical; audit `package-lock.json` removed
-- [ ] CI first green run on GitHub
+- [x] CI first green run on GitHub (runs for `51516be` and `01dfb5f` both completed success)
 - [ ] Phase 1 schema applied in Lovable (workspaces/boards/tags/tasks + note title/pin/favourite/version) — owner action
 - [ ] Staging `.env` supplied + real-login end-to-end test — owner action
 - [x] Commit the Phase 1 working tree and push to GitHub (`51516be` via SSH key `storyboard-sandbox-test`)
