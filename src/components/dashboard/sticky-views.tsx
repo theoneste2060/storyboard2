@@ -463,7 +463,7 @@ export function ReadingView({
         style={{ backgroundColor: note.color ?? "#fff3a6" }}
       >
         {displayText && (
-          <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{displayText}</p>
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed" style={{ textAlign: note.align === "center" || note.align === "right" ? note.align : "left" }}>{displayText}</p>
         )}
         {youtubeId && (
           <iframe
