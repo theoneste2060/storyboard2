@@ -3,10 +3,10 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/reset-password')({
   head: () => ({ meta: [
-    { title: 'Reset keypad password — story-board' },
-    { name: 'description', content: 'Set a new numeric password for your private story-board.' },
-    { property: 'og:title', content: 'Reset keypad password — story-board' },
-    { property: 'og:description', content: 'Set a new numeric password for your private story-board.' },
+    { title: 'Reset keypad password — Scylla' },
+    { name: 'description', content: 'Set a new numeric password for your private Scylla.' },
+    { property: 'og:title', content: 'Reset keypad password — Scylla' },
+    { property: 'og:description', content: 'Set a new numeric password for your private Scylla.' },
     { property: 'og:type', content: 'website' },
     { name: 'twitter:card', content: 'summary' },
     { name: 'robots', content: 'noindex' },

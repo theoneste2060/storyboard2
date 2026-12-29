@@ -164,7 +164,7 @@ export function ReadingView({
         >
           {noteTitle(note).charAt(0).toUpperCase()}
         </span>
-        Story-Board · Private board
+        Scylla · Private board
         <span className="text-slate-400">·</span>
         {note.date ? `Created ${note.date}` : "No date"}
         {note.locked && (

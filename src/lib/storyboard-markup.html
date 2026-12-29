@@ -206,17 +206,20 @@
     .modal{max-width:96vw}
     .login-card{padding:16px 10px}
   }
+  #pageSelect{padding:7px 10px;border-radius:999px;border:1px solid #2f6da3;background:#12334d;color:#eaf4ff;font-size:13px}
+  .note-page{font-size:11px;color:#5b6b7a;display:flex;align-items:center;gap:4px}
+  .note-page select{max-width:115px;font-size:11px;padding:2px 4px}
 </style>
 
 <header>
-  <h1>📌 Story-Board<small>Plan · Organize · Achieve</small></h1>
+  <h1>📌 Scylla<small>Plan · Organize · Achieve</small></h1>
   <button id="addBtn">➕ Add Sticky</button>
   <button id="addImgBtn" class="ghost">🖼️ Add Image</button>
   <button id="addTaskBtn" disabled title="Tasks arrive with the Phase 1 schema (tags/tasks-lite)">✓ Add Task</button>
   <button id="syncBtn">↻ Sync Now</button>
   <button id="settingsBtn" class="ghost">⚙️ Settings</button>
   <button id="exportBtn" class="ghost">⬇ Export</button>
-  <button id="importBtn" class="ghost" title="Restore a Story-Board JSON backup">⬆ Import</button>
+  <button id="importBtn" class="ghost" title="Restore a Scylla JSON backup">⬆ Import</button>
   <button id="templatesBtn" class="ghost" title="Insert a starter sticky">🧩 Templates</button>
   <button id="trashBtn" class="ghost">🗑️ Trash</button>
   <button id="logoutBtn" class="ghost" style="display:none">🚪 Log out</button>
@@ -235,6 +238,10 @@
   </div>
   <div class="board-search"><input type="text" id="boardSearch" placeholder="Search notes…  (Ctrl+K)" aria-label="Search notes"></div>
   <select id="tagSelect" aria-label="Filter by hashtag" title="Hashtags written in your stickies"><option value="">All tags</option></select>
+  <select id="pageSelect" aria-label="Active page" title="Pages separate your stickies — e.g. Forex, Kilanja, Geotesta, Bible Study. Use each sticky's Page menu to move it."><option value="">All pages</option></select>
+  <button type="button" id="newPageBtn" class="ghost" title="Create a new page">＋ Page</button>
+  <button type="button" id="renamePageBtn" class="ghost" title="Rename the active page">✎ Page</button>
+  <button type="button" id="deletePageBtn" class="ghost" title="Delete the active page (its stickies move to Main)">✕ Page</button>
   <div class="filter-pills" aria-label="Filters">
     <button type="button" class="filter-pill on" data-filter="all">All</button>
     <button type="button" class="filter-pill" disabled title="Important/pin arrives with the Phase 1 schema">Important ☆</button>

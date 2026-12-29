@@ -2,6 +2,7 @@ import { creationDate, duplicateFields, textPosition, setTextPosition, removeAtt
 import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes } from './storyboard-sync-state.js';
 import { initializeZoom } from './storyboard-zoom.js';
 import { initializeBoardChrome } from './storyboard-chrome.js';
+import { createNotePageSelect } from './storyboard-pages.js';
 import { initializeMedia } from './storyboard-media.js';
 import { initializeSelection } from './storyboard-selection.js';
 import { initializePasswordReset } from './storyboard-password-reset.js';
@@ -114,7 +115,7 @@ const selection = initializeSelection(board);
 const boardScale = initializeZoom(board, $("boardWrap"));
 const { pickImageFor, openLightbox, openDrawing, toggleVoice } = initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale });
 function noteImgSrc(n) { return n.image_data || n.image_url || ""; }
-const boardChrome = initializeBoardChrome({ $, getNotes: () => notes, board, boardWrap: $("boardWrap"), noteImgSrc, boardScale, setStatus, onImportBackup: (list) => { notes = list; deleted = []; render(); scheduleSync(); }, restoreNote: (n) => { notes.push(n); render(); scheduleSync(); }, restoreNoteText: (key, text) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return false; n.text = text; render(); scheduleSync(); setTimeout(function () { const ta = document.querySelector('.note[data-key="' + key + '"] textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ignore */ } } }, 0); return true; }, addTemplateNote: (tpl) => addNote(tpl) });
+const boardChrome = initializeBoardChrome({ $, getNotes: () => notes, board, boardWrap: $("boardWrap"), noteImgSrc, boardScale, setStatus, onImportBackup: (list) => { notes = list; deleted = []; render(); scheduleSync(); }, restoreNote: (n) => { notes.push(n); render(); scheduleSync(); }, restoreNoteText: (key, text) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return false; n.text = text; render(); scheduleSync(); setTimeout(function () { const ta = document.querySelector('.note[data-key="' + key + '"] textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ignore */ } } }, 0); return true; }, addTemplateNote: (tpl) => addNote(tpl), onPagesChanged: () => render() });
 function drawImgSrc(n) { return n.drawing_data || n.drawing_url || ""; }
 function audioSrc(n) { return n.audio_data || n.audio_url || ""; }
 function render() {
@@ -252,6 +253,8 @@ function noteEl(n) {
         }
         foot.appendChild(choices);
     }
+    if (boardChrome && boardChrome.getPagesState)
+        foot.appendChild(createNotePageSelect(n, boardChrome.getPagesState(), function (pageId) { boardChrome.assignNotePage(n.client_key, pageId); }));
     foot.querySelectorAll("button[data-a]").forEach(function (b) {
         b.addEventListener("click", function () {
             if (b.dataset.a === "image")
@@ -312,6 +315,7 @@ function toggleLock(n) {
 }
 function duplicateNote(n) {
     const copy = addNote(duplicateFields(n));
+    if (boardChrome && boardChrome.assignNotePage && boardChrome.getNotePageId) boardChrome.assignNotePage(copy.client_key, boardChrome.getNotePageId(n.client_key));
     setStatus("● Sticky duplicated — drag the copy into place");
     return copy;
 }
@@ -338,6 +342,7 @@ function addNote(extra) {
         n.y = extra.y;
     }
     notes.push(n);
+    if (boardChrome && boardChrome.assignNewNote) boardChrome.assignNewNote(n.client_key);
     render();
     scheduleSync();
     setTimeout(function () {

@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 import {
     BOARD_TEMPLATES,
@@ -179,7 +182,7 @@ describe("undo tracker", () => {
 });
 
 describe("backup import + templates", () => {
-    it("parses a Story-Board JSON export and sanitizes fields", () => {
+    it("parses a Scylla JSON export and sanitizes fields", () => {
         const parsed = parseBackupJson(JSON.stringify({
             exported_at: "2026-12-29T00:00:00Z",
             notes: [
@@ -209,5 +212,42 @@ describe("backup import + templates", () => {
             expect(t.text.length).toBeGreaterThan(0);
             expect(t.color.startsWith("#")).toBe(true);
         }
+    });
+});
+
+describe("Scylla pages bar + branding contract", () => {
+    it("board markup exposes the pages controls and Scylla header", () => {
+        const markup = fs.readFileSync(path.join(process.cwd(), "src/lib/storyboard-markup.html"), "utf8");
+        expect(markup).toContain('id="pageSelect"');
+        expect(markup).toContain('id="newPageBtn"');
+        expect(markup).toContain('id="renamePageBtn"');
+        expect(markup).toContain('id="deletePageBtn"');
+        expect(markup).toContain("Scylla");
+        expect(markup).not.toMatch(/Story-Board|Story Board/);
+    });
+
+    it("dashboard shell dock uses the Google-app launchers", () => {
+        const shell = fs.readFileSync(path.join(process.cwd(), "src/components/layout/app-shell.tsx"), "utf8");
+        expect(shell).toContain("/dashboard?view=files");
+        expect(shell).toContain("/dashboard?view=contacts");
+        expect(shell).toContain("/board?view=calendar");
+        expect(shell).toContain("Google Drive");
+        expect(shell).toContain("Google Messages");
+        expect(shell).toContain("YouTube");
+        expect(shell).toContain("Google Calendar");
+        expect(shell).not.toContain("onRandomSticky");
+    });
+
+    it("PWA manifest is branded Scylla and starts at the dashboard", () => {
+        const manifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), "public/manifest.webmanifest"), "utf8"));
+        expect(manifest.name).toBe("Scylla");
+        expect(manifest.short_name).toBe("Scylla");
+        expect(manifest.start_url).toBe("/dashboard");
+    });
+
+    it("pages store is re-exported from board chrome", async () => {
+        const chrome = await import("../../public/storyboard-chrome.js");
+        expect(typeof chrome.createPagesStore).toBe("function");
+        expect(chrome.MAIN_PAGE_ID).toBe("main");
     });
 });

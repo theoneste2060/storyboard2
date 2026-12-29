@@ -1,0 +1,122 @@
+// Board pages UI: the page picker in the toolbar (All/Main/custom pages with
+// counts, create/rename/delete) and the per-sticky "Page" select in each
+// note footer. State itself lives in createPagesStore (storyboard-text-tools.js);
+// this module only owns DOM wiring, split out to respect the 600-line lint.
+import { MAIN_PAGE_ID } from "./storyboard-text-tools.js";
+
+export function createNotePageSelect(note, pagesState, onAssign) {
+    const wrap = document.createElement("div");
+    wrap.className = "note-tools note-page";
+    const label = document.createElement("span");
+    label.textContent = "Page";
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", "Sticky page");
+    sel.title = "Move this sticky to a page";
+    const pages = (pagesState && pagesState.pages) || [{ id: MAIN_PAGE_ID, name: "Main" }];
+    pages.forEach(function (pg) {
+        const opt = document.createElement("option");
+        opt.value = pg.id;
+        opt.textContent = pg.name;
+        sel.appendChild(opt);
+    });
+    const current = (pagesState && pagesState.assignments && pagesState.assignments[note.client_key]) || MAIN_PAGE_ID;
+    sel.value = pages.some(function (pg) { return pg.id === current; }) ? current : MAIN_PAGE_ID;
+    sel.disabled = !!note.locked;
+    sel.addEventListener("change", function () { onAssign(sel.value); });
+    wrap.append(label, sel);
+    return wrap;
+}
+
+export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus, initialPageId, onStructureChange }) {
+    let signature = null;
+    const structureRefresh = onStructureChange || apply;
+    pagesStore.setActiveId(initialPageId || "");
+
+    function updatePageSelect() {
+        const sel = $("pageSelect");
+        if (!sel)
+            return;
+        const pages = pagesStore.pagesWithCounts(getNotes());
+        const sig = pages.map(function (pg) { return pg.id + ":" + pg.name + ":" + pg.count; }).join(",") + "|" + pagesStore.getActiveId();
+        if (sig === signature)
+            return;
+        signature = sig;
+        sel.innerHTML = "";
+        const all = document.createElement("option");
+        all.value = "";
+        all.textContent = "All pages";
+        sel.appendChild(all);
+        pages.forEach(function (pg) {
+            const opt = document.createElement("option");
+            opt.value = pg.id;
+            opt.textContent = pg.name + " (" + pg.count + ")";
+            sel.appendChild(opt);
+        });
+        sel.value = pagesStore.getActiveId();
+    }
+
+    const pageSelect = $("pageSelect");
+    if (pageSelect)
+        pageSelect.addEventListener("change", function () {
+            pagesStore.setActiveId(pageSelect.value);
+            apply();
+            if (setStatus)
+                setStatus("● Page: " + (pageSelect.selectedOptions[0] ? pageSelect.selectedOptions[0].textContent : "All pages") + " ✓");
+        });
+    const newPageBtn = $("newPageBtn");
+    if (newPageBtn)
+        newPageBtn.addEventListener("click", function () {
+            const name = prompt("New page name — e.g. Forex, Kilanja, Geotesta, Bible Study:");
+            const pg = name ? pagesStore.create(name) : null;
+            if (!pg)
+                return;
+            pagesStore.setActiveId(pg.id);
+            signature = null;
+            updatePageSelect();
+            structureRefresh();
+            if (setStatus)
+                setStatus("● Page created: " + pg.name + " ✓");
+        });
+    const renamePageBtn = $("renamePageBtn");
+    if (renamePageBtn)
+        renamePageBtn.addEventListener("click", function () {
+            const id = pagesStore.getActiveId();
+            const pg = pagesStore.getState().pages.find(function (x) { return x.id === id; });
+            if (!pg) {
+                if (setStatus)
+                    setStatus("● Pick a page first, then rename it", true);
+                return;
+            }
+            const name = prompt("Rename page:", pg.name);
+            if (name && pagesStore.rename(id, name)) {
+                signature = null;
+                updatePageSelect();
+                structureRefresh();
+            }
+        });
+    const deletePageBtn = $("deletePageBtn");
+    if (deletePageBtn)
+        deletePageBtn.addEventListener("click", function () {
+            const id = pagesStore.getActiveId();
+            const pg = pagesStore.getState().pages.find(function (x) { return x.id === id; });
+            if (!pg || id === MAIN_PAGE_ID) {
+                if (setStatus)
+                    setStatus("● Pick a page to delete (Main cannot be deleted)", true);
+                return;
+            }
+            if (confirm("Delete page \"" + pg.name + "\"? Its stickies move to Main.")) {
+                pagesStore.remove(id);
+                signature = null;
+                updatePageSelect();
+                structureRefresh();
+                if (setStatus)
+                    setStatus("● Page deleted — stickies moved to Main ✓");
+            }
+        });
+
+    updatePageSelect();
+    return {
+        updatePageSelect: updatePageSelect,
+        invalidate: function () { signature = null; },
+    };
+}

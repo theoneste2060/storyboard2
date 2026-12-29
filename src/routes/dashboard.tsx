@@ -18,6 +18,7 @@ import {
 
 import { AppShell, type ShellFilter } from "@/components/layout/app-shell";
 import { ComposeCard, ReadingView, StickyRow } from "@/components/dashboard/sticky-views";
+import { ContactsView, FilesView, WatchView } from "@/components/dashboard/google-app-views";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -35,6 +36,7 @@ import {
   noteHasImage,
   noteTitle,
   noteToPayload,
+  parseAppView,
   parseTaskNote,
   type MediaFilter,
   type SortMode,
@@ -44,15 +46,16 @@ import {
   toggleTaskText,
   upcomingTaskNotes,
   type BoardNoteLike,
+  type DashboardAppView,
 } from "@/lib/dashboard";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
-      { title: "Dashboard — story-board" },
+      { title: "Dashboard — Scylla" },
       {
         name: "description",
-        content: "Your private story-board command center: recent stickies, quick capture and search.",
+        content: "Your private Scylla command center: recent stickies, quick capture and search.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -63,6 +66,14 @@ export const Route = createFileRoute("/dashboard")({
 type LoadStatus = "loading" | "ready" | "signed-out" | "unconfigured" | "error";
 type Tab = "all" | "images";
 
+function initialSearchParam(name: string): string | null {
+  try {
+    return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);
+  } catch {
+    return null;
+  }
+}
+
 const PAGE_SIZE = 25;
 function Dashboard() {
   const [status, setStatus] = useState<LoadStatus>("loading");
@@ -70,8 +81,11 @@ function Dashboard() {
   const [email, setEmail] = useState<string | null>(null);
   const [trashCount, setTrashCount] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<Tab>("all");
-  const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
+  const [tab, setTab] = useState<Tab>(() => (initialSearchParam("tab") === "images" ? "images" : "all"));
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>(() => {
+    const value = initialSearchParam("filter");
+    return value && isMediaFilter(value) ? value : "all";
+  });
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -84,6 +98,7 @@ function Dashboard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [dateParts, setDateParts] = useState<{ today: string; greeting: string } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [appView, setAppView] = useState<DashboardAppView | null>(() => parseAppView(initialSearchParam("view")));
 
   useEffect(() => {
     const now = new Date();
@@ -299,7 +314,6 @@ function Dashboard() {
       }}
       onCompose={() => setComposeOpen(true)}
       onFilter={applyShellFilter}
-      onRandomSticky={openRandomSticky}
       noteCount={status === "ready" ? summary.total : undefined}
       imageCount={summary.withImage}
       taskCount={taskCount}
@@ -384,7 +398,27 @@ function Dashboard() {
           />
         )}
 
-        {status === "ready" && !reading && (
+        {status === "ready" && !reading && appView === "files" && (
+          <FilesView notes={notes} onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)} />
+        )}
+
+        {status === "ready" && !reading && appView === "watch" && (
+          <WatchView notes={notes} onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)} />
+        )}
+
+        {status === "ready" && !reading && appView === "contacts" && (
+          <ContactsView
+            notes={notes}
+            onBack={() => setAppView(null)}
+            onTag={(tag) => {
+              setQuery(tag);
+              setPage(0);
+              setAppView(null);
+            }}
+          />
+        )}
+
+        {status === "ready" && !reading && !appView && (
           <>
             {/* Overview banner — JMail's AI Overview card, with real counts */}
             <section className="rounded-2xl bg-[#eef3fd] px-4 py-3.5 sm:px-5" aria-label="Board overview">

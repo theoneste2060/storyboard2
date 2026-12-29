@@ -264,3 +264,45 @@ export function noteHasDrawing(note: BoardNoteLike): boolean {
 export function noteHasAudio(note: BoardNoteLike): boolean {
   return !!(note.audio_url || note.audio_media_id);
 }
+
+export type DashboardAppView = "files" | "watch" | "contacts";
+
+export function parseAppView(value: unknown): DashboardAppView | null {
+  return value === "files" || value === "watch" || value === "contacts" ? value : null;
+}
+
+/** Notes carrying any media attachment (Drive-like file library). */
+export function mediaFileNotes(notes: BoardNoteLike[]): BoardNoteLike[] {
+  return notes.filter((n) => noteHasImage(n) || noteHasDrawing(n) || noteHasAudio(n));
+}
+
+/** Notes playable/watchable in a theater grid (YouTube-like): images + voice. */
+export function watchNotes(notes: BoardNoteLike[]): BoardNoteLike[] {
+  return notes.filter((n) => noteHasImage(n) || noteHasAudio(n));
+}
+
+
+/** Contacts-like directory derived from #hashtag labels and their stickies. */
+export function contactGroups(
+  notes: BoardNoteLike[],
+): { tag: string; count: number; titles: string[] }[] {
+  const groups = new Map<string, { tag: string; count: number; titles: string[] }>();
+  notes.forEach((note) => {
+    const seen = new Set<string>();
+    (note.text || "").match(/#[A-Za-z0-9_]+/g)?.forEach((raw) => {
+      const key = raw.toLowerCase();
+      if (seen.has(key))
+        return;
+      seen.add(key);
+      let group = groups.get(key);
+      if (!group) {
+        group = { tag: raw, count: 0, titles: [] };
+        groups.set(key, group);
+      }
+      group.count += 1;
+      if (group.titles.length < 3)
+        group.titles.push(noteTitle(note));
+    });
+  });
+  return [...groups.values()].toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}

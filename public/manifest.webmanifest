@@ -1,9 +1,9 @@
 {
-  "name": "story-board",
-  "short_name": "Story Board",
+  "name": "Scylla",
+  "short_name": "Scylla",
   "description": "Private sticky notes, images, drawings and voice recordings.",
   "id": "/",
-  "start_url": "/",
+  "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",

@@ -4,8 +4,9 @@
 // loaded notes, zoom + background controls, JSON export/import, templates,
 // fullscreen, undo (delete + text edits), and the right rail (Quick Stats and
 // Upcoming from real counts/dates; AI panel is a labelled Phase 4 placeholder).
-import { BOARD_TEMPLATES, buildCalendarGrid, buildMindMap, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, shiftMonth, upcomingTasks } from './storyboard-text-tools.js';
-export { BOARD_TEMPLATES, buildCalendarGrid, buildMindMap, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, noteHashtags, parseBackupJson, parseDueDate, parseTask, shiftMonth, textEditUndoEntry, toggleTaskText, upcomingTasks } from './storyboard-text-tools.js';
+import { initializeBoardPages } from './storyboard-pages.js';
+import { BOARD_TEMPLATES, buildCalendarGrid, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, shiftMonth, upcomingTasks } from './storyboard-text-tools.js';
+export { BOARD_TEMPLATES, buildCalendarGrid, buildMindMap, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftMonth, textEditUndoEntry, toggleTaskText, upcomingTasks } from './storyboard-text-tools.js';
 
 export function noteHasImage(n) {
     return !!(n && (n.image_media_id || n.image_url || n.image_data));
@@ -58,18 +59,25 @@ function todayLocal() {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
 
-export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSrc, boardScale, setStatus, onImportBackup, restoreNote, restoreNoteText, addTemplateNote }) {
+export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSrc, boardScale, setStatus, onImportBackup, restoreNote, restoreNoteText, addTemplateNote, onPagesChanged }) {
     const altView = $("altView");
     const searchInput = $("boardSearch");
     const viewSelect = $("viewSelect");
     const zoomLabel = $("zoomLabel");
-    const state = { view: "freeform", filter: "all", query: "" };
+    const initialParams = new URLSearchParams(location.search);
+    const initialView = ["freeform", "kanban", "grid", "list", "calendar", "timeline", "mindmap"].includes(initialParams.get("view") || "") ? initialParams.get("view") : "freeform";
+    const state = { view: initialView, filter: "all", query: "" };
     let calAnchor = null;
     let tagSignature = null;
     const undoTracker = createUndoTracker();
+    const pagesStore = createPagesStore((function () { try { return localStorage; } catch { return null; } })());
+    const pagesUI = initializeBoardPages({ $, pagesStore: pagesStore, getNotes: getNotes, apply: apply, setStatus: setStatus, initialPageId: initialParams.get("page") || "", onStructureChange: function () { if (onPagesChanged) onPagesChanged(); else apply(); } });
     let tplMenu = null;
 
     function matches(n) {
+        const activePage = pagesStore.getActiveId();
+        if (activePage && pagesStore.notePageId(n.client_key) !== activePage)
+            return false;
         return filterNotes([n], state).length > 0;
     }
     function updateStats() {
@@ -383,6 +391,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
     function apply() {
         trackChanges(getNotes());
         updateTagSelect();
+        pagesUI.updatePageSelect();
         updateUpcoming();
         updateStats();
         if (state.view === "freeform")
@@ -425,7 +434,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), notes: notes }, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = "storyboard-export.json";
+        a.download = "scylla-export.json";
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         if (setStatus)
@@ -594,6 +603,12 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
     try { savedBg = localStorage.getItem(BG_KEY) || "bigogwe"; } catch { /* ignore */ }
     setBackground(savedBg);
     updateZoomLabel();
+    if (state.view !== "freeform")
+        setView(state.view);
     apply();
-    return { apply, setView, trackChanges };
+    return { apply, setView, trackChanges,
+        assignNotePage: function (key, pageId) { pagesStore.assign(key, pageId); pagesUI.invalidate(); pagesUI.updatePageSelect(); apply(); },
+        assignNewNote: function (key) { pagesStore.assignNew(key); },
+        getNotePageId: function (key) { return pagesStore.notePageId(key); },
+        getPagesState: function () { return pagesStore.getState(); } };
 }

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  contactGroups,
+  mediaFileNotes,
+  parseAppView,
+  watchNotes,
+
   buildQuickCaptureNote,
   extractHashtags,
   greetingForHour,
@@ -107,5 +112,47 @@ describe("text-convention tasks and hashtags", () => {
       { tag: "#work", count: 2 },
       { tag: "#travel", count: 1 },
     ]);
+  });
+});
+
+describe("dashboard app views (dock)", () => {
+  const fileNotes: BoardNoteLike[] = [
+    { client_key: "img", text: "Chart #Forex 📅 2026-12-30", image_url: "https://x/img.png" },
+    { client_key: "draw", text: "Sketch", drawing_url: "https://x/d.png" },
+    { client_key: "voice", text: "Note", audio_url: "https://x/a.mp3" },
+    { client_key: "plain", text: "Just text #ideas" },
+  ];
+
+  it("parses only the known app views from the URL", () => {
+    expect(parseAppView("files")).toBe("files");
+    expect(parseAppView("watch")).toBe("watch");
+    expect(parseAppView("contacts")).toBe("contacts");
+    expect(parseAppView("calendar")).toBeNull();
+    expect(parseAppView("")).toBeNull();
+    expect(parseAppView(null)).toBeNull();
+    expect(parseAppView(undefined)).toBeNull();
+  });
+
+  it("mediaFileNotes keeps image/drawing/audio stickies in order", () => {
+    expect(mediaFileNotes(fileNotes).map((n) => n.client_key)).toEqual(["img", "draw", "voice"]);
+    expect(mediaFileNotes([])).toEqual([]);
+  });
+
+  it("watchNotes keeps image/audio stickies for the theater grid", () => {
+    expect(watchNotes(fileNotes).map((n) => n.client_key)).toEqual(["img", "voice"]);
+  });
+
+  it("contactGroups derives contacts from hashtags with titles and counts", () => {
+    const groups = contactGroups([
+      { client_key: "1", text: "Call Ana #Family" },
+      { client_key: "2", text: "Second #family note\nmore text" },
+      { client_key: "3", text: "No tags here" },
+      { client_key: "4", text: "Buy milk #Shopping #family" },
+    ]);
+    expect(groups).toEqual([
+      { tag: "#Family", count: 3, titles: ["Call Ana #Family", "Second #family note", "Buy milk #Shopping #family"] },
+      { tag: "#Shopping", count: 1, titles: ["Buy milk #Shopping #family"] },
+    ]);
+    expect(contactGroups([])).toEqual([]);
   });
 });
