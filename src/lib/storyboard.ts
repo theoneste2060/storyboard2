@@ -20,6 +20,7 @@ export type NoteRow = {
   image_media_id: number | null
   drawing_media_id: number | null
   audio_media_id: number | null
+  deleted?: boolean
 }
 
 const NOTE_COLUMNS =
@@ -65,6 +66,7 @@ export function serializeNote(row: NoteRow) {
     image_url: url(row.image_media_id),
     drawing_url: url(row.drawing_media_id),
     audio_url: url(row.audio_media_id),
+    deleted: Boolean(row.deleted),
     z: row.id,
   }
 }
@@ -123,6 +125,48 @@ export async function fetchNotes(supabase: SupabaseClient<Database>, userId: str
     .eq('user_id', userId)
     .eq('deleted', false)
     .order('id', { ascending: true })
+  if (error) throw error
+  return (data ?? []).map(row => serializeNote({
+    ...row,
+    align: row.align === 'center' || row.align === 'right' ? row.align : 'left',
+    valign: row.valign === 'middle' || row.valign === 'bottom' ? row.valign : 'top',
+  }))
+}
+
+export async function fetchDeletedNotes(supabase: SupabaseClient<Database>, userId: string) {
+  const { data, error } = await supabase
+    .from('notes')
+    .select(`${NOTE_COLUMNS}, deleted`)
+    .eq('user_id', userId)
+    .eq('deleted', true)
+    .order('id', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map(row => serializeNote({
+    ...row,
+    align: row.align === 'center' || row.align === 'right' ? row.align : 'left',
+    valign: row.valign === 'middle' || row.valign === 'bottom' ? row.valign : 'top',
+  }))
+}
+
+/** Escape a user term for use inside a Postgres ILIKE pattern (in backslashes). */
+export function escapeLikePattern(term: string) {
+  return term.replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_');
+}
+
+/**
+ * Owner-scoped server-side text search over live notes (no schema change):
+ * case-insensitive ILIKE on the note text, newest first, capped at 100.
+ */
+export async function searchNotesForUser(supabase: SupabaseClient<Database>, userId: string, term: string) {
+  const pattern = `%${escapeLikePattern(term)}%`;
+  const { data, error } = await supabase
+    .from('notes')
+    .select(`${NOTE_COLUMNS}, deleted`)
+    .eq('user_id', userId)
+    .eq('deleted', false)
+    .ilike('text', pattern)
+    .order('id', { ascending: false })
+    .limit(100)
   if (error) throw error
   return (data ?? []).map(row => serializeNote({
     ...row,

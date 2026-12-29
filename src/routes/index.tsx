@@ -20,5 +20,5 @@ function Index() {
     document.body.appendChild(script);
     return () => script.remove();
   }, []);
-  return <div dangerouslySetInnerHTML={{ __html: markup }} />;
+  return <div className="board-page" dangerouslySetInnerHTML={{ __html: markup }} />;
 }

@@ -87,17 +87,162 @@
   .login-card #loginPass{text-align:center;letter-spacing:5px;font-size:22px}
   .login-card .hint{font-size:12px;color:#8a99a8}
   .login-card .linkbtn{width:auto;margin:0;padding:0;background:none;color:#22303f;font-size:12px;text-decoration:underline;border-radius:0}
+  #drawCanvas{max-width:100%;height:auto}
+  #trashList{list-style:none;margin:12px 0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto}
+  #trashList li{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.65);border-radius:8px;padding:8px 10px;color:#233140}
+  #trashList .trash-title{flex:1;min-width:0}
+  #trashList .trash-title strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #trashList .trash-title span{font-size:12px;color:#5b6b7a}
+  #trashList button{white-space:nowrap}
+
+  /* mockup chrome: layout frame, toolbar, rail, bottom bar, backgrounds */
+  .board-page{display:flex;flex-direction:column;height:100vh;height:100dvh}
+  header{background:linear-gradient(90deg,#0b2a4a,#12406e);border-bottom:1px solid rgba(255,255,255,.08)}
+  header h1{font-size:20px;line-height:1.15;margin-right:18px}
+  #syncStatus{margin-left:auto;color:#9fe8a9;font-weight:600}
+  #boardToolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;background:#1d2f45;border-bottom:1px solid rgba(255,255,255,.08)}
+  .view-tabs{display:flex;flex-wrap:wrap;gap:6px}
+  .view-tab{background:#2c435f;color:#dbe9f7;border-radius:999px;padding:7px 13px;font-size:13px}
+  .view-tab.on{background:#1f7ae0;color:#fff}
+  .view-tab:disabled{opacity:.45;cursor:not-allowed}
+  .board-search{flex:1;min-width:180px;max-width:460px}
+  #boardSearch{width:100%;background:#fff;color:#22303f;border:0;border-radius:999px;padding:9px 16px;font-size:14px}
+  .filter-pills{display:flex;gap:6px;flex-wrap:wrap}
+  .filter-pill{background:#2c435f;color:#dbe9f7;border-radius:999px;padding:7px 13px;font-size:13px}
+  .filter-pill.on{background:#1f7ae0;color:#fff}
+  .filter-pill:disabled{opacity:.45;cursor:not-allowed}
+  #mainRow{display:flex;flex:1;min-height:0}
+  #boardColumn{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+  #boardWrap{flex:1;height:auto;min-height:0}
+  #altView{flex:1;min-height:0;overflow:auto;padding:18px;background:#24344a}
+  .alt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+  .alt-card{display:block;width:100%;text-align:left;border-radius:10px;padding:12px;box-shadow:0 10px 22px rgba(0,0,0,.35);color:#233140;cursor:pointer}
+  .alt-card img{width:100%;max-height:150px;object-fit:cover;border-radius:6px;margin-bottom:8px}
+  .alt-card-text{white-space:pre-wrap;font-size:14px;min-height:44px}
+  .alt-card-foot{margin-top:8px;font-size:12px;color:rgba(35,49,64,.7)}
+  .alt-list{display:flex;flex-direction:column;gap:8px}
+  .alt-row{display:flex;gap:14px;align-items:center;width:100%;text-align:left;border-radius:10px;padding:11px 14px;color:#233140;cursor:pointer}
+  .alt-row-main{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+  .alt-row-main strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .alt-row-main span{font-size:12.5px;color:rgba(35,49,64,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .alt-row-meta{font-size:12.5px;color:rgba(35,49,64,.75);white-space:nowrap}
+  .alt-empty{color:#cfe6ff;font-size:15px;padding:20px}
+  .note.flash{outline:3px solid #1f7ae0;outline-offset:2px}
+  #boardBottomBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:#1d2f45;color:#cfe6ff;font-size:13px;border-top:1px solid rgba(255,255,255,.08)}
+  #boardBottomBar select{background:#2c435f;color:#eaf4ff;border:1px solid #5b7a99;border-radius:8px;padding:6px 8px;font-size:13px}
+  #zoomLabel{min-width:44px;text-align:center}
+  .bg-swatch{width:24px;height:24px;border-radius:50%;padding:0;border:2px solid rgba(255,255,255,.7)}
+  .bg-swatch.on{box-shadow:0 0 0 3px #1f7ae0}
+  .private-chip{background:#1e4d2e;color:#bff0c9;border-radius:999px;padding:5px 12px;font-size:12.5px}
+  /* Bigogwe hills, Nyabihu District — photo: RwandaTrip (rwandatrip.com) */
+  #boardWrap.bg-bigogwe{background:#7fae4c url('/images/bigogwe.jpg') center 55%/cover no-repeat}
+  #boardInner.bg-bigogwe{background:#7fae4c url('/images/bigogwe.jpg') center 92%/cover no-repeat}
+
+  /* more Bigogwe photos — sources: Ibere rya Bigogwe (ibereryabigogwe.com), Gorilla Expeditions, Rwanda Govt Flickr */
+  #boardWrap.bg-bigogwe-inyambo{background:#7fae4c url('/images/bigogwe-inyambo.jpg') center 55%/cover no-repeat}
+  #boardInner.bg-bigogwe-inyambo{background:#7fae4c url('/images/bigogwe-inyambo.jpg') center 55%/cover no-repeat}
+  #boardWrap.bg-bigogwe-herder{background:#7fae4c url('/images/bigogwe-herder.jpg') center 60%/cover no-repeat}
+  #boardInner.bg-bigogwe-herder{background:#7fae4c url('/images/bigogwe-herder.jpg') center 85%/cover no-repeat}
+  #boardWrap.bg-bigogwe-culture{background:#7fae4c url('/images/bigogwe-culture.jpg') center 55%/cover no-repeat}
+  #boardInner.bg-bigogwe-culture{background:#7fae4c url('/images/bigogwe-culture.jpg') center 70%/cover no-repeat}
+  #boardWrap.bg-bigogwe-cow{background:#7fae4c url('/images/bigogwe-cow.jpg') center 50%/cover no-repeat}
+  #boardInner.bg-bigogwe-cow{background:#7fae4c url('/images/bigogwe-cow.jpg') center 45%/cover no-repeat}
+  #boardWrap.bg-bigogwe-horns{background:#7fae4c url('/images/bigogwe-horns.jpg') center/cover no-repeat}
+  #boardInner.bg-bigogwe-horns{background:#7fae4c url('/images/bigogwe-horns.jpg') center/cover no-repeat}
+  #boardWrap.bg-bigogwe-guides{background:#7fae4c url('/images/bigogwe-guides.jpg') center/cover no-repeat}
+  #boardInner.bg-bigogwe-guides{background:#7fae4c url('/images/bigogwe-guides.jpg') center/cover no-repeat}
+  #boardWrap.bg-midnight,#boardInner.bg-midnight{background-color:#101c2c;background-image:radial-gradient(rgba(255,255,255,.09) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-ocean,#boardInner.bg-ocean{background-color:#0f3d5c;background-image:radial-gradient(rgba(255,255,255,.10) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-paper,#boardInner.bg-paper{background-color:#f3efe4;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px)}
+  #rightRail{width:302px;flex:none;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:14px;background:#22303f;border-left:1px solid rgba(255,255,255,.08)}
+  .rail-card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 8px 22px rgba(0,0,0,.3)}
+  .rail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;color:#22303f;margin-bottom:8px}
+  .beta-badge{background:#35c759;color:#fff;border-radius:999px;padding:2px 10px;font-size:11px}
+  .ai-card{background:linear-gradient(160deg,#3b2f8f,#1d4e89);color:#eaf4ff}
+  .ai-card .rail-head{color:#fff}
+  .ai-list{margin:8px 0;padding-left:18px;font-size:13px}
+  .ai-card input{width:100%;background:rgba(255,255,255,.92);color:#8a99a8;border:0;border-radius:999px;padding:9px 14px;font-size:13px}
+  .rail-note{font-size:12px;color:#5b6b7a;margin-top:8px}
+  .ai-card .rail-note{color:#bcd6f5}
+  .rail-empty{font-size:13.5px;color:#5b6b7a;line-height:1.5}
+  .stat-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .stat-tile{border-radius:10px;padding:10px 6px;text-align:center}
+  .stat-tile strong{display:block;font-size:22px;color:#22303f}
+  .stat-tile span{font-size:12px;color:#5b6b7a}
+  .stat-tile.blue{background:#d9ecff}.stat-tile.green{background:#d8f7e3}.stat-tile.orange{background:#ffe8cc}
+  @media (max-width:980px){ #rightRail{display:none} }
+
+  /* Increment 5 views: kanban/calendar/timeline/mind-map, templates, tags */
+  .kb-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}
+  .kb-col{background:rgba(255,255,255,.06);border-radius:14px;padding:10px;min-height:120px}
+  .kb-col h3{margin:2px 4px 10px;color:#eaf4ff;font-size:15px}
+  .kb-card{display:block;width:100%;text-align:left;border-radius:10px;padding:10px;margin-bottom:10px;color:#233140;cursor:pointer;box-shadow:0 8px 18px rgba(0,0,0,.3)}
+  .kb-card .alt-card-text{min-height:0}
+  .cal-bar{display:flex;align-items:center;gap:10px;color:#eaf4ff;margin-bottom:10px}
+  .cal-bar button{background:#2c435f;color:#eaf4ff;border-radius:999px;padding:6px 12px}
+  .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .cal-head{color:#9fc6e8;font-size:12px;text-align:center;padding:4px}
+  .cal-cell{background:rgba(255,255,255,.07);border-radius:8px;min-height:76px;padding:6px;color:#dbe9f7}
+  .cal-cell.out{opacity:.35}
+  .cal-day{font-size:12px;color:#9fc6e8}
+  .cal-note{display:block;width:100%;text-align:left;margin-top:4px;border-radius:6px;padding:3px 6px;font-size:11.5px;color:#233140;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tl-date{color:#eaf4ff;margin:16px 0 8px;font-size:15px}
+  .tpl-menu{position:fixed;z-index:80;background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:215px}
+  .tpl-menu button{background:#eef3fd;color:#22303f;text-align:left;border-radius:10px;padding:9px 12px}
+  .tpl-menu button:hover{background:#d9e8fb}
+  #tagSelect{background:#2c435f;color:#dbe9f7;border:1px solid #5b7a99;border-radius:999px;padding:7px 10px;font-size:13px;max-width:170px}
+  #upcomingBody .up-item{display:block;width:100%;text-align:left;background:#eef3fd;border-radius:8px;padding:7px 10px;margin-top:6px;font-size:13px;color:#22303f;cursor:pointer}
+  :focus-visible{outline:2px solid #7fd4ff;outline-offset:2px}
+  .mindmap-wrap svg{width:100%;height:auto;display:block}
+  @media (max-width:760px){ .kb-wrap{grid-template-columns:1fr} .cal-cell{min-height:56px} }
+  @media (max-width:640px){
+    header{padding:8px 10px;gap:6px}
+    header h1{font-size:16px}
+    header button{padding:8px 10px;font-size:13px}
+    #syncStatus{flex-basis:100%}
+    #settingsPanel input{max-width:100%}
+    input[type=text],input[type=password],input[type=url]{font-size:16px}
+    .note textarea{font-size:16px}
+    .modal{max-width:96vw}
+    .login-card{padding:16px 10px}
+  }
 </style>
 
 <header>
-  <h1>📌 story-board</h1>
-  <button id="addBtn">➕ Add sticky</button>
-  <button id="addImgBtn" class="ghost">🖼️ Add image</button>
-  <button id="syncBtn">☁️ Sync now</button>
-  <button id="settingsBtn" class="ghost">⚙️ Sync settings</button>
+  <h1>📌 Story-Board<small>Plan · Organize · Achieve</small></h1>
+  <button id="addBtn">➕ Add Sticky</button>
+  <button id="addImgBtn" class="ghost">🖼️ Add Image</button>
+  <button id="addTaskBtn" disabled title="Tasks arrive with the Phase 1 schema (tags/tasks-lite)">✓ Add Task</button>
+  <button id="syncBtn">↻ Sync Now</button>
+  <button id="settingsBtn" class="ghost">⚙️ Settings</button>
+  <button id="exportBtn" class="ghost">⬇ Export</button>
+  <button id="importBtn" class="ghost" title="Restore a Story-Board JSON backup">⬆ Import</button>
+  <button id="templatesBtn" class="ghost" title="Insert a starter sticky">🧩 Templates</button>
+  <button id="trashBtn" class="ghost">🗑️ Trash</button>
   <button id="logoutBtn" class="ghost" style="display:none">🚪 Log out</button>
   <span id="syncStatus">● Connecting to your private board…</span>
 </header>
+
+<div id="boardToolbar">
+  <div class="view-tabs" role="tablist" aria-label="Board views">
+    <button type="button" class="view-tab on" data-view="freeform" title="Freeform canvas — your stickies, anywhere">📌 Freeform</button>
+    <button type="button" class="view-tab" data-view="kanban" title="To do / Done / Notes columns from ☐ ☑ tasks">▦ Kanban</button>
+    <button type="button" class="view-tab" data-view="grid" title="Same stickies as a card grid">▦ Grid</button>
+    <button type="button" class="view-tab" data-view="list" title="Same stickies as a list">☰ List</button>
+    <button type="button" class="view-tab" data-view="calendar" title="Stickies by their dates">📅 Calendar</button>
+    <button type="button" class="view-tab" data-view="timeline" title="Stickies grouped by date, newest first">🕒 Timeline</button>
+    <button type="button" class="view-tab" data-view="mindmap" title="Mind map from your #hashtags">🧠 Mind Map</button>
+  </div>
+  <div class="board-search"><input type="text" id="boardSearch" placeholder="Search notes…  (Ctrl+K)" aria-label="Search notes"></div>
+  <select id="tagSelect" aria-label="Filter by hashtag" title="Hashtags written in your stickies"><option value="">All tags</option></select>
+  <div class="filter-pills" aria-label="Filters">
+    <button type="button" class="filter-pill on" data-filter="all">All</button>
+    <button type="button" class="filter-pill" disabled title="Important/pin arrives with the Phase 1 schema">Important ☆</button>
+    <button type="button" class="filter-pill" data-filter="images">Images</button>
+    <button type="button" class="filter-pill" disabled title="Tasks arrive with the Phase 1 schema">Tasks</button>
+  </div>
+  <button type="button" id="fullscreenBtn" class="ghost" title="Toggle fullscreen">⛶</button>
+</div>
 
 <div id="settingsPanel">
   <label>Server URL</label>
@@ -112,12 +257,74 @@
   <span>One default user for desktop + mobile. Same login = same board everywhere.</span>
 </div>
 
-<div id="boardWrap">
-  <div id="boardInner">
+<div id="mainRow">
+  <div id="boardColumn">
+    <div id="boardWrap">
+      <div id="boardInner">
+          </div>
+    </div>
+    <div id="altView" hidden></div>
+    <div id="boardBottomBar">
+      <label for="viewSelect">Board View:</label>
+      <select id="viewSelect" aria-label="Board view">
+        <option value="freeform" selected>Freeform</option>
+        <option value="kanban">Kanban</option>
+        <option value="grid">Grid</option>
+        <option value="list">List</option>
+        <option value="calendar">Calendar</option>
+        <option value="timeline">Timeline</option>
+        <option value="mindmap">Mind Map</option>
+      </select>
+      <button type="button" id="zoomOutBtn" class="ghost" title="Zoom out">−</button>
+      <span id="zoomLabel">100%</span>
+      <button type="button" id="zoomInBtn" class="ghost" title="Zoom in">+</button>
+      <span>Background:</span>
+      <button type="button" class="bg-swatch on" data-bg="bigogwe" title="Bigogwe hills, Nyabihu (photo: RwandaTrip)" style="background:#7fae4c url('/images/bigogwe.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="bigogwe-inyambo" title="Inyambo cattle resting in Bigogwe (Ibere rya Bigogwe)" style="background:#7fae4c url('/images/bigogwe-inyambo.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="bigogwe-herder" title="Herder and dairy cows on Bigogwe hills (Ibere rya Bigogwe)" style="background:#7fae4c url('/images/bigogwe-herder.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="bigogwe-culture" title="Bigogwe culture in the hills (Gorilla Expeditions)" style="background:#7fae4c url('/images/bigogwe-culture.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="bigogwe-cow" title="Inyambo cow in Bigogwe (Rwanda Govt / Flickr)" style="background:#7fae4c url('/images/bigogwe-cow.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="bigogwe-horns" title="Inyambo horns at Ibere rya Bigogwe" style="background:#7fae4c url('/images/bigogwe-horns.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="bigogwe-guides" title="Herder with Inyambo cattle, Bigogwe (Ibere rya Bigogwe)" style="background:#7fae4c url('/images/bigogwe-guides.jpg') center/cover no-repeat"></button>
+      <button type="button" class="bg-swatch" data-bg="cork" title="Cork" style="background:#8a6a4a"></button>
+      <button type="button" class="bg-swatch" data-bg="midnight" title="Midnight" style="background:#101c2c"></button>
+      <button type="button" class="bg-swatch" data-bg="ocean" title="Ocean" style="background:#0f3d5c"></button>
+      <button type="button" class="bg-swatch" data-bg="paper" title="Paper" style="background:#f3efe4"></button>
+      <span style="flex:1"></span>
+      <span class="private-chip" title="Only your account can see this board">🔒 Private board</span>
+    </div>
+  </div>
+  <aside id="rightRail" aria-label="Board panels">
+    <section class="rail-card ai-card">
+      <div class="rail-head"><span>🤖 AI Assistant</span><span class="beta-badge">Phase 4</span></div>
+      <p><strong>How can I help you today?</strong></p>
+      <ul class="ai-list">
+        <li>Summarize my board</li>
+        <li>Find important items</li>
+        <li>Create a task from this note</li>
+        <li>Plan my next steps</li>
+      </ul>
+      <input id="aiAsk" disabled placeholder="Ask anything… (Phase 4)">
+      <p class="rail-note">Planned for Phase 4: answers cite your saved stickies as sources, and nothing changes without your confirmation.</p>
+    </section>
+    <section class="rail-card">
+      <div class="rail-head"><span>📅 Upcoming Events</span></div>
+      <div id="upcomingBody"><p class="rail-empty">Open tasks with 📅 due dates in their text appear here (due within 14 days).</p></div>
+    </section>
+    <section class="rail-card">
+      <div class="rail-head"><span>📊 Quick Stats</span></div>
+      <div class="stat-tiles">
+        <div class="stat-tile blue"><strong id="statNotes">0</strong><span>Notes</span></div>
+        <div class="stat-tile green"><strong id="statImages">0</strong><span>Images</span></div>
+        <div class="stat-tile orange"><strong id="statTasks">—</strong><span>Tasks</span></div>
       </div>
+      <p class="rail-note">Live counts from your board. Tasks = ☐ stickies.</p>
+    </section>
+  </aside>
 </div>
 
 <input type="file" id="fileInput" accept="image/*" style="display:none">
+<input type="file" id="backupInput" accept=".json,application/json" style="display:none" aria-label="Backup JSON file">
 
 <div class="overlay" id="drawOverlay">
   <div class="modal">
@@ -136,6 +343,15 @@
 </div>
 
 <div class="overlay" id="lightbox"><img id="lightboxImg" alt="preview"></div>
+
+<div class="overlay" id="trashOverlay">
+  <div class="modal">
+    <h3>🗑️ Recently deleted</h3>
+    <p id="trashStatus" role="status" style="color:#5b6b7a;font-size:13px;margin:6px 0">Deleted stickies land here and can be restored to your board.</p>
+    <ul id="trashList"></ul>
+    <div class="row"><span style="flex:1"></span><button id="trashCloseBtn" class="ghost">Close</button></div>
+  </div>
+</div>
 
 <div class="login-overlay open" id="loginOverlay">
   <form class="login-card" id="loginForm">

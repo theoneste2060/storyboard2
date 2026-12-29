@@ -1,0 +1,262 @@
+import type { FormEvent } from "react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Copy,
+  Image as ImageIcon,
+  Lock,
+  Mic,
+  PenLine,
+  Trash2,
+  X,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  STICKY_PALETTE,
+  noteHasAudio,
+  noteHasDrawing,
+  noteHasImage,
+  noteSnippet,
+  noteTitle,
+  parseTaskNote,
+  type BoardNoteLike,
+} from "@/lib/dashboard";
+
+/** One Gmail-style message row (a sticky in list form). */
+export function StickyRow({
+  note,
+  selected,
+  onToggle,
+  onOpen,
+  onToggleTask,
+}: {
+  note: BoardNoteLike;
+  selected: boolean;
+  onToggle: () => void;
+  onOpen: () => void;
+  onToggleTask?: (note: BoardNoteLike) => void;
+}) {
+  const title = noteTitle(note);
+  const task = parseTaskNote(note);
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpen();
+        }
+      }}
+      className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-2.5 last:border-b-0 hover:bg-slate-50 sm:px-4"
+    >
+      <input
+        type="checkbox"
+        checked={selected}
+        onClick={(event) => event.stopPropagation()}
+        onChange={onToggle}
+        aria-label={`Select sticky ${title}`}
+        className="size-4 shrink-0 accent-blue-600"
+      />
+      {task && onToggleTask && (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleTask(note);
+          }}
+          aria-label={task.done ? `Reopen task ${title}` : `Mark task done ${title}`}
+          title={task.done ? "Reopen task" : "Mark task done"}
+          className={cn(
+            "grid size-6 shrink-0 place-items-center rounded-full border-2 text-xs font-bold",
+            task.done
+              ? "border-emerald-600 bg-emerald-600 text-white"
+              : "border-slate-400 bg-white text-transparent hover:border-emerald-600",
+          )}
+        >
+          ✓
+        </button>
+      )}
+      <span
+        aria-hidden="true"
+        className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-slate-700"
+        style={{ backgroundColor: note.color ?? "#fff3a6" }}
+      >
+        {title.charAt(0).toUpperCase()}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[15px] text-slate-800">
+          <span className="font-semibold">{title}</span>
+          {note.locked && (
+            <Lock className="mb-0.5 ml-2 inline size-3.5 text-slate-500" aria-label="Locked" />
+          )}
+          <span className="text-slate-500"> - {noteSnippet(note)}</span>
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-2 text-slate-400">
+        {noteHasImage(note) && <ImageIcon className="size-4" aria-label="Has image" />}
+        {noteHasDrawing(note) && <PenLine className="size-4" aria-label="Has drawing" />}
+        {noteHasAudio(note) && <Mic className="size-4" aria-label="Has voice note" />}
+      </span>
+      <span className="hidden w-24 shrink-0 text-right text-xs text-slate-500 sm:block">
+        {note.date ?? ""}
+      </span>
+    </div>
+  );
+}
+
+/** Thread/reading view for one sticky (JMail message view analog). */
+export function ReadingView({
+  note,
+  busy,
+  onBack,
+  onDuplicate,
+  onDelete,
+  onToggleTask,
+}: {
+  note: BoardNoteLike;
+  busy: boolean;
+  onBack: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onToggleTask?: (note: BoardNoteLike) => void;
+}) {
+  const task = parseTaskNote(note);
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-full p-2 text-slate-700 hover:bg-slate-200/70"
+          aria-label="Back to all stickies"
+        >
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </button>
+        {task && onToggleTask && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onToggleTask(note)}>
+            {task.done ? "Reopen task" : "Mark done ✓"}
+          </Button>
+        )}
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onDuplicate}>
+          <Copy className="size-4" aria-hidden="true" /> Duplicate
+        </Button>
+        <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onDelete}>
+          <Trash2 className="size-4" aria-hidden="true" /> Delete
+        </Button>
+        <a
+          href="/"
+          className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline"
+        >
+          Open on board <ArrowUpRight className="size-4" aria-hidden="true" />
+        </a>
+      </div>
+
+      <h1 className="text-2xl font-semibold leading-snug text-slate-900">{noteTitle(note)}</h1>
+      <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+        <span
+          aria-hidden="true"
+          className="grid size-8 place-items-center rounded-full text-xs font-bold text-slate-700"
+          style={{ backgroundColor: note.color ?? "#fff3a6" }}
+        >
+          {noteTitle(note).charAt(0).toUpperCase()}
+        </span>
+        Story-Board · Private board
+        <span className="text-slate-400">·</span>
+        {note.date ? `Created ${note.date}` : "No date"}
+        {note.locked && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-700">
+            <Lock className="size-3" aria-hidden="true" /> Locked
+          </span>
+        )}
+      </p>
+
+      <div
+        className="mt-4 rounded-2xl p-5 text-slate-800 shadow-sm"
+        style={{ backgroundColor: note.color ?? "#fff3a6" }}
+      >
+        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{note.text ?? ""}</p>
+        {note.image_url && (
+          <img src={note.image_url} alt="Sticky attachment" className="mt-4 max-h-[420px] w-full rounded-lg object-contain" />
+        )}
+        {note.drawing_url && (
+          <img src={note.drawing_url} alt="Sticky drawing" className="mt-4 max-h-[420px] w-full rounded-lg object-contain" />
+        )}
+        {note.audio_url && <audio src={note.audio_url} controls className="mt-4 w-full" />}
+      </div>
+    </div>
+  );
+}
+
+/** Gmail-style bottom-right compose window for quick capture. */
+export function ComposeCard({
+  text,
+  color,
+  busy,
+  notice,
+  onTextChange,
+  onColorChange,
+  onClose,
+  onSubmit,
+}: {
+  text: string;
+  color: string;
+  busy: boolean;
+  notice: string | null;
+  onTextChange: (value: string) => void;
+  onColorChange: (color: string) => void;
+  onClose: () => void;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <div className="fixed bottom-16 right-3 z-[60] w-[calc(100vw-1.5rem)] max-w-[440px] overflow-hidden rounded-t-2xl border border-slate-300 bg-white shadow-2xl sm:right-6 md:bottom-6">
+      <div className="flex items-center justify-between bg-[#f2f6fc] px-4 py-2.5">
+        <p className="text-sm font-medium text-slate-800">New sticky</p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close compose"
+          className="rounded-full p-1 text-slate-600 hover:bg-slate-200"
+        >
+          <X className="size-4.5" aria-hidden="true" />
+        </button>
+      </div>
+      <form onSubmit={onSubmit} className="space-y-3 p-4">
+        <label htmlFor="composeText" className="sr-only">New sticky text</label>
+        <textarea
+          id="composeText"
+          autoFocus
+          value={text}
+          onChange={(event) => onTextChange(event.target.value)}
+          rows={5}
+          placeholder="Write a sticky… e.g. Call about the invoice on Friday"
+          className="w-full resize-none rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-blue-500 focus:outline-none"
+        />
+        <div className="flex items-center gap-2" role="radiogroup" aria-label="Sticky colour">
+          {STICKY_PALETTE.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={color === c}
+              aria-label={`Colour ${c}`}
+              onClick={() => onColorChange(c)}
+              className={cn("size-6 rounded-full border border-slate-300", color === c && "ring-2 ring-blue-600 ring-offset-1")}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          <Button type="submit" disabled={busy || !text.trim()}>
+            {busy ? "Saving…" : "Stick it"}
+          </Button>
+          <span className="text-xs text-slate-500">Saves to your visual board</span>
+        </div>
+        {notice && <p role="status" className="text-xs text-slate-500">{notice}</p>}
+      </form>
+    </div>
+  );
+}

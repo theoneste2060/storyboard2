@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
-import { fetchNotes, normalizeNote, ownedMediaIds, MEDIA_BUCKET } from './storyboard';
+import { fetchDeletedNotes, fetchNotes, normalizeNote, ownedMediaIds, searchNotesForUser, MEDIA_BUCKET } from './storyboard';
 import { signupErrorMessage } from './signup-error';
 
 const BOARD_EMAIL = 'theonestedev@gmail.com';
@@ -100,6 +100,12 @@ export async function storyboardApi(request: Request): Promise<Response> {
     }
     if (user.email?.toLowerCase() !== BOARD_EMAIL) return json({ data: 0, error: 'This board uses a fixed account.' }, 403);
     if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email } });
+    if (url.pathname === '/api/trash') return json({ data: 1, notes: await fetchDeletedNotes(supabase, user.id) });
+    if (url.pathname === '/api/search') {
+      const term = (url.searchParams.get('q') ?? '').trim().slice(0, 200);
+      if (!term) return json({ data: 1, notes: [] });
+      return json({ data: 1, notes: await searchNotesForUser(supabase, user.id, term) });
+    }
     if (url.pathname === '/api/storyboard') {
       if (request.method === 'POST') {
         const input = Array.isArray(body['notes']) ? body['notes'].slice(0, 1000) : [];

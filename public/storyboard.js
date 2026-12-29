@@ -1,18 +1,43 @@
-import { creationDate, textPosition, setTextPosition, removeAttachment } from './storyboard-note-state.js';
+import { creationDate, duplicateFields, textPosition, setTextPosition, removeAttachment } from './storyboard-note-state.js';
+import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes } from './storyboard-sync-state.js';
 import { initializeZoom } from './storyboard-zoom.js';
+import { initializeBoardChrome } from './storyboard-chrome.js';
 import { initializeMedia } from './storyboard-media.js';
 import { initializeSelection } from './storyboard-selection.js';
 import { initializePasswordReset } from './storyboard-password-reset.js';
+import { initializeTrash } from './storyboard-trash.js';
+import { initializeSettings } from './storyboard-settings.js';
 initializePasswordReset();
 const LS_USER = "sticky_storyboard_user_v1";
 const PALETTE = ["#fff3a6", "#ffd6e7", "#c8f7dc", "#c9e7ff", "#ffe3b3", "#e6d7ff"];
 const $ = function (id) { return document.getElementById(id); };
+initializeTrash({ $, fetchOpts, loadBoard, isSignedIn: () => loggedIn || !!settings.token });
 function uid() { return "k" + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
 const isServedSamesite = location.protocol === "http:" || location.protocol === "https:";
 if (new URLSearchParams(location.search).has("embed"))
     document.body.classList.add("embed");
 const settings = { server: "", token: "" };
 let notes = [], deleted = [];
+let pendingUserId = "";
+const pendingStore = createPendingPersistence({
+    getStorage: () => localStorage,
+    getUserId: () => {
+        if (pendingUserId) return pendingUserId;
+        try { return localStorage.getItem(LS_USER) || ""; } catch { return ""; }
+    },
+    getSnapshot: () => ({ notes: notes, deleted: deleted, revision: editRevision, savedAt: new Date().toISOString() }),
+    onError: () => setStatus("● Local save failed (browser storage unavailable) — changes may not survive a reload", true),
+});
+const { refreshTokenInfo } = initializeSettings({
+    $, settings, apiBase, isMixedBlocked, safeJson, saveLocal, setStatus, syncNow, isServedSamesite,
+    onLegacyConnect: (email) => {
+        pendingUserId = email;
+        pendingStore.setLoaded(true);
+        pendingStore.setDirty(true);
+    },
+});
+const uploadData = createMediaUploader({ fetchOpts, apiBase, safeJson });
+initializeOnlineStatus({ isSignedIn: () => loggedIn || !!settings.token, readPending: readPendingForCurrentUser, scheduleSync, setStatus });
 let detectedServerOrigin = "", serverMode = false, loggedIn = false;
 function apiBase() {
     const b = location.origin;
@@ -68,8 +93,12 @@ function detectServerOrigin() {
         .catch(function () { });
 }
 function saveLocal() {
-    // Edits stay in memory until saved to private Cloud storage.
+    // Persists a pending snapshot only when loaded && dirty (see
+    // createPendingPersistence): the empty initial render can never clobber
+    // a previous session's unsynced changes before loadBoard() merges them.
+    pendingStore.save();
 }
+function readPendingForCurrentUser() { return pendingStore.read(); }
 function setStatus(txt, err) { const el = $("syncStatus"); el.textContent = txt; el.className = err ? "err" : ""; }
 function fetchOpts(body) {
     const o = { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json" }, credentials: (apiBase() && apiBase() === location.origin) ? "include" : "omit" };
@@ -85,12 +114,14 @@ const selection = initializeSelection(board);
 const boardScale = initializeZoom(board, $("boardWrap"));
 const { pickImageFor, openLightbox, openDrawing, toggleVoice } = initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale });
 function noteImgSrc(n) { return n.image_data || n.image_url || ""; }
+const boardChrome = initializeBoardChrome({ $, getNotes: () => notes, board, boardWrap: $("boardWrap"), noteImgSrc, boardScale, setStatus, onImportBackup: (list) => { notes = list; deleted = []; render(); scheduleSync(); }, restoreNote: (n) => { notes.push(n); render(); scheduleSync(); }, restoreNoteText: (key, text) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return false; n.text = text; render(); scheduleSync(); setTimeout(function () { const ta = document.querySelector('.note[data-key="' + key + '"] textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ignore */ } } }, 0); return true; }, addTemplateNote: (tpl) => addNote(tpl) });
 function drawImgSrc(n) { return n.drawing_data || n.drawing_url || ""; }
 function audioSrc(n) { return n.audio_data || n.audio_url || ""; }
 function render() {
     board.querySelectorAll(".note").forEach(function (el) { el.remove(); });
     notes.forEach(function (n) { board.appendChild(noteEl(n)); });
     selection.restore();
+    boardChrome.apply();
     saveLocal();
 }
 function noteEl(n) {
@@ -118,21 +149,29 @@ function noteEl(n) {
     delBtn.title = "Delete sticky";
     delBtn.setAttribute("aria-label", delBtn.title);
     delBtn.textContent = "✕";
-    delBtn.addEventListener("click", function (ev) { ev.stopPropagation(); deleteNote(n); });
+    delBtn.addEventListener("click", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); deleteNote(n); });
     const lockBtn = document.createElement("button");
     lockBtn.className = "iconbtn";
     lockBtn.title = n.locked ? "Unlock sticky" : "Lock sticky (prevents accidental edit/delete)";
     lockBtn.setAttribute("aria-label", lockBtn.title);
     lockBtn.textContent = n.locked ? "🔒" : "🔓";
     lockBtn.addEventListener("click", function (ev) { ev.stopPropagation(); toggleLock(n); });
+    const dupBtn = document.createElement("button");
+    dupBtn.className = "iconbtn";
+    dupBtn.title = "Duplicate sticky";
+    dupBtn.setAttribute("aria-label", dupBtn.title);
+    dupBtn.textContent = "⧉";
+    dupBtn.addEventListener("click", function (ev) { ev.stopPropagation(); duplicateNote(n); });
     head.appendChild(colorBtn);
     head.appendChild(lockBtn);
+    head.appendChild(dupBtn);
     head.appendChild(delBtn);
     el.appendChild(head);
     makeDraggable(el, head, n);
     const ta = document.createElement("textarea");
     ta.placeholder = "Write on this sticky…";
     ta.value = n.text || "";
+    ta.dataset.noteKey = n.client_key;
     if (n.locked)
         ta.readOnly = true;
     ta.style.textAlign = "left";
@@ -271,6 +310,11 @@ function toggleLock(n) {
     scheduleSync();
     setStatus(n.locked ? "🔒 Sticky locked" : "🔓 Sticky unlocked");
 }
+function duplicateNote(n) {
+    const copy = addNote(duplicateFields(n));
+    setStatus("● Sticky duplicated — drag the copy into place");
+    return copy;
+}
 function makeResizable(el, handle, n) {
     handle.addEventListener("pointerdown", function (ev) {
         if (n.locked)
@@ -333,45 +377,31 @@ function makeDraggable(el, handle, n) {
 }
 /* ---------- sync with the mobile/server app ---------- */
 let syncTimer = null, syncBusy = false, editRevision = 0;
-function loadBoard() { return fetch(location.origin + "/api/storyboard", fetchOpts()).then(function (r) { if (!r.ok)
-    throw new Error("Could not load your board"); return r.json(); }).then(function (j) { notes = j.notes || []; deleted = []; render(); setStatus("● Board loaded ✓"); return null; }).catch(function (e) { setStatus(e.message, true); }); }
-function scheduleSync() { editRevision++; clearTimeout(syncTimer); syncTimer = setTimeout(function () { return syncNow(); }, 900); }
-function absUrl(u) { if (!u)
-    return u; return u.indexOf("http") == 0 ? u : (apiBase() + u); }
-function dataUrlParts(d) {
-    const m = /^data:([^,]+),([\s\S]*)$/.exec(d || "");
-    if (!m)
+function loadBoard() {
+    return fetch(location.origin + "/api/storyboard", fetchOpts()).then(function (r) { if (!r.ok)
+    throw new Error("Could not load your board"); return r.json(); }).then(function (j) {
+        const pending = readPendingForCurrentUser();
+        const merged = mergePendingNotes(j.notes || [], pending);
+        notes = merged.notes; deleted = merged.deleted;
+        pendingStore.setLoaded(true);
+        pendingStore.setDirty(!!(pending && (pending.notes.length || pending.deleted.length)));
+        render();
+        if (pendingStore.dirty) { setStatus("● Restored unsynced changes — syncing…"); scheduleSync(); } else setStatus("● Board loaded ✓");
         return null;
-    const mime = m[1].split(";")[0] || "application/octet-stream";
-    return { mime: mime, b64: m[2] };
-}
-function dataUrlToBlob(d) {
-    const parts = dataUrlParts(d);
-    if (!parts)
+    }).catch(function (e) {
+        const pending = readPendingForCurrentUser();
+        if (pending) {
+            const merged = mergePendingNotes([], pending);
+            notes = merged.notes; deleted = merged.deleted;
+            pendingStore.setLoaded(true); pendingStore.setDirty(true); render();
+            setStatus("● Offline copy restored — changes are saved on this device and will sync when the server is reachable", true);
+        } else { pendingStore.setLoaded(true); pendingStore.setDirty(false); setStatus(e.message, true); }
         return null;
-    const bin = atob(parts.b64), len = bin.length, bytes = new Uint8Array(len);
-    for (let i = 0; i < len; i++)
-        bytes[i] = bin.charCodeAt(i);
-    return new Blob([bytes], { type: parts.mime });
-}
-function uploadData(dataUrl, kind, filename) {
-    const parts = dataUrlParts(dataUrl);
-    if (!parts)
-        return Promise.resolve(null);
-    const blob = dataUrlToBlob(dataUrl);
-    if (!blob)
-        return Promise.resolve(null);
-    return fetch(apiBase() + "/api/media/upload", fetchOpts({ kind: kind, filename: filename, mime: parts.mime, size: blob.size }))
-        .then(function (r) { return safeJson(r); })
-        .then(function (j) {
-        if (!j || !j.media_id || !j.upload_url)
-            return null;
-        // Bytes go straight to Supabase Storage via the signed URL.
-        return fetch(j.upload_url, { method: "PUT", headers: { "Content-Type": parts.mime }, body: blob })
-            .then(function (u) { return u.ok ? (j.media_id || null) : null; })
-            .catch(function () { return null; });
     });
 }
+function scheduleSync() { editRevision++; pendingStore.markDirty(); saveLocal(); setStatus("● Saving locally…"); clearTimeout(syncTimer); syncTimer = setTimeout(function () { return syncNow(); }, 900); }
+function absUrl(u) { if (!u)
+    return u; return u.indexOf("http") == 0 ? u : (apiBase() + u); }
 function syncNow() {
     if (!loggedIn)
         return Promise.resolve();
@@ -444,48 +474,15 @@ function syncNow() {
         const fresh = notes.filter(function (n) { return !serverKeys[n.client_key] && !deleted.includes(n.client_key); });
         notes = serverNotes.concat(fresh);
         deleted = [];
+        pendingStore.setLoaded(true);
+        pendingStore.clear();
         render();
         const d = new Date();
         setStatus("● Synced ✓ " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2));
         return null;
     }).catch(function () {
-        setStatus("● Sync failed — changes are not saved. Retry Sync now.", true);
+        setStatus("● Sync failed — changes are saved locally on this device. Retry Sync now.", true);
     }).then(function () { syncBusy = false; if (revision !== editRevision) scheduleSync(); saveLocal(); return null; });
-}
-function connect() {
-    settings.server = $("serverUrl").value.trim();
-    const base = apiBase();
-    if (!base) {
-        alert("Enter the Server URL first (e.g. http://192.168.0.100:8000) — or open this page from the server itself.");
-        return;
-    }
-    if (isMixedBlocked(base)) {
-        alert("Browsers block HTTPS apps from calling http:// servers. Enter a public HTTPS address for your TrackGuard server (e.g. a Cloudflare Tunnel URL), or open this board from your server/desktop app on home Wi-Fi.");
-        setStatus("● Server URL must be HTTPS for this hosted app - not connected", true);
-        return;
-    }
-    const email = $("userEmail").value.trim(), pass = $("userPass").value;
-    setStatus("● Connecting…");
-    const sameOrigin = isServedSamesite && base === location.origin;
-    fetch(base + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: sameOrigin ? "include" : "omit",
-        body: JSON.stringify({ email: email, pass: pass, want_token: true }) })
-        .then(function (r) { return safeJson(r, base); })
-        .then(function (j) {
-        if (!(j.data === 1 || j.data === 2 || j.data === 5)) {
-            setStatus("● Login failed (code " + j.data + ") — check user/password", true);
-            return;
-        }
-        if (j.api_token) {
-            settings.token = j.api_token;
-        }
-        saveLocal();
-        refreshTokenInfo();
-        setStatus("● Connected as " + email + " — syncing…");
-        return syncNow();
-    }).catch(function (e) { setStatus("● Cannot reach server at " + base + " (" + e.message + ")", true); });
-}
-function refreshTokenInfo() {
-    $("tokenInfo").textContent = settings.token ? ("sync token: " + settings.token.slice(0, 8) + "… ✓") : "not connected";
 }
 function applySignedInUser(user) {
     const uid = (user && user.id) || "";
@@ -501,6 +498,7 @@ function applySignedInUser(user) {
         render();
     }
     if (uid) {
+        pendingUserId = uid;
         try {
             localStorage.setItem(LS_USER, uid);
         }
@@ -562,6 +560,9 @@ $("logoutBtn").addEventListener("click", function () {
     fetch(location.origin + "/api/auth/logout", { method: "POST", credentials: "include" }).catch(function () { }).then(function () {
         loggedIn = false;
         settings.token = "";
+        pendingStore.setLoaded(false);
+        pendingStore.setDirty(false);
+        pendingUserId = "";
         notes = [];
         deleted = [];
         try {
@@ -574,10 +575,6 @@ $("logoutBtn").addEventListener("click", function () {
         return null;
     }).catch(function () { setStatus("Could not log out. Retry.", true); });
 });
-$("connectBtn").addEventListener("click", connect);
-$("disconnectBtn").addEventListener("click", function () { settings.token = ""; saveLocal(); refreshTokenInfo(); setStatus("● Local only — disconnected"); });
-$("syncBtn").addEventListener("click", function () { settings.server = $("serverUrl").value.trim(); saveLocal(); syncNow().catch(function () { setStatus("Could not sync", true); }); });
-$("settingsBtn").addEventListener("click", function () { $("settingsPanel").classList.toggle("open"); });
 $("addBtn").addEventListener("click", function () { addNote(); });
 /* ---------- init ---------- */
 $("serverUrl").value = settings.server || "";

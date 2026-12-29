@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creationDate, removeAttachment, setTextPosition, textPosition } from '../../public/storyboard-note-state.js';
+import { creationDate, duplicateFields, removeAttachment, setTextPosition, textPosition } from '../../public/storyboard-note-state.js';
 
 describe('Note controls', () => {
     it('defaults to the local creation day', () => {
@@ -31,5 +31,32 @@ describe('Note controls', () => {
         expect(textPosition(note)).toBe('left');
         expect(removeAttachment(note, 'image')).toBe(false);
         expect(note.image_media_id).toBe(12);
+    });
+});
+
+describe('Duplicate sticky fields', () => {
+    it('offsets the copy and keeps content, colour and media references', () => {
+        const fields = duplicateFields({
+            x: 100, y: 50, w: 300, align: 'right', valign: 'bottom', color: '#ffd6e7',
+            text: 'Copy me', date: '2026-12-29', date_show: true, locked: true,
+            image_media_id: 7, drawing_media_id: null, audio_media_id: 9,
+            image_data: 'data:image/png;base64,old', audio_data: 'data:audio/webm;base64,old', audio_mime: 'audio/webm',
+        });
+        expect(fields).toMatchObject({
+            x: 124, y: 74, w: 300, align: 'right', valign: 'bottom', color: '#ffd6e7',
+            text: 'Copy me', date: '2026-12-29', date_show: true, locked: false,
+            image_media_id: 7, audio_media_id: 9,
+            // Already-uploaded attachments are shared by media id, not re-uploaded.
+            image_data: null, audio_data: null, audio_mime: null,
+        });
+    });
+
+    it('carries not-yet-uploaded attachments so the copy keeps them', () => {
+        const fields = duplicateFields({
+            x: 10, y: 20, image_media_id: null, image_data: 'data:image/png;base64,new',
+        });
+        expect(fields.image_data).toBe('data:image/png;base64,new');
+        expect(fields.x).toBe(34);
+        expect(fields.y).toBe(44);
     });
 });

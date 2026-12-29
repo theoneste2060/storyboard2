@@ -1,0 +1,76 @@
+// Trash / restore UI for soft-deleted stickies (Phase 1).
+// Extracted from storyboard.js to keep that file under the 600-line limit
+// (see AGENTS.md) following the same initialize* pattern as the media and
+// password-reset modules. All board state is reached through deps.
+
+export function trashTitle(n) {
+    const first = (n.text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean)[0];
+    if (first)
+        return first.length > 80 ? first.slice(0, 79) + "…" : first;
+    if (n.image_media_id)
+        return "Image sticky";
+    if (n.drawing_media_id)
+        return "Drawing sticky";
+    if (n.audio_media_id)
+        return "Voice sticky";
+    return "Untitled sticky";
+}
+
+export function initializeTrash({ $, fetchOpts, loadBoard, isSignedIn }) {
+    function restoreTrashNote(n, statusEl) {
+        const payload = { client_key: n.client_key, x: n.x, y: n.y, color: n.color, text: n.text, w: n.w || 232, align: n.align || "left", valign: n.valign || "top", date: n.date || null, date_show: !!n.date_show, locked: !!n.locked, image_media_id: n.image_media_id || null, drawing_media_id: n.drawing_media_id || null, audio_media_id: n.audio_media_id || null };
+        return fetch(location.origin + "/api/storyboard", fetchOpts({ notes: [payload], deleted: [] }))
+            .then(function (r) { if (!r.ok)
+    throw new Error("HTTP " + r.status); return r.json(); })
+            .then(function () {
+            statusEl.textContent = "Restored ✓ — it is back on your board.";
+            return loadBoard();
+        })
+            .then(function () { loadTrash(); return null; })
+            .catch(function () { statusEl.textContent = "Could not restore. Try again from the board."; });
+    }
+    function loadTrash() {
+        const list = $("trashList"), statusEl = $("trashStatus");
+        if (!isSignedIn()) {
+            statusEl.textContent = "Sign in to view deleted stickies.";
+            list.innerHTML = "";
+            return;
+        }
+        statusEl.textContent = "Loading trash…";
+        fetch(location.origin + "/api/trash", fetchOpts())
+            .then(function (r) { if (!r.ok)
+    throw new Error("HTTP " + r.status); return r.json(); })
+            .then(function (j) {
+            const items = j.notes || [];
+            list.innerHTML = "";
+            if (!items.length) {
+                statusEl.textContent = "Trash is empty — deleted stickies land here and can be restored.";
+                return null;
+            }
+            statusEl.textContent = items.length + " deleted stickie(s) — restore brings a sticky back to your board.";
+            items.forEach(function (n) {
+                const li = document.createElement("li");
+                const info = document.createElement("span");
+                info.className = "trash-title";
+                const strong = document.createElement("strong");
+                strong.textContent = trashTitle(n);
+                const sub = document.createElement("span");
+                sub.textContent = n.date ? "Deleted • created " + n.date : "Deleted sticky";
+                info.appendChild(strong);
+                info.appendChild(sub);
+                const btn = document.createElement("button");
+                btn.textContent = "Restore";
+                btn.addEventListener("click", function () { void restoreTrashNote(n, statusEl); });
+                li.appendChild(info);
+                li.appendChild(btn);
+                list.appendChild(li);
+            });
+            return null;
+        })
+            .catch(function () { statusEl.textContent = "Could not load trash. Check your connection and try again."; });
+    }
+    $("trashBtn").addEventListener("click", function () { $("trashOverlay").classList.add("open"); loadTrash(); });
+    $("trashCloseBtn").addEventListener("click", function () { $("trashOverlay").classList.remove("open"); });
+    $("trashOverlay").addEventListener("click", function (ev) { if (ev.target === $("trashOverlay"))
+    $("trashOverlay").classList.remove("open"); });
+}

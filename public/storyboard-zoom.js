@@ -34,5 +34,11 @@ export function initializeZoom(board, wrap) {
     function end(event) { pointers.delete(event.pointerId); previousDistance = 0; }
     wrap.addEventListener('pointerup', end);
     wrap.addEventListener('pointercancel', end);
-    return () => scale;
+    const getScale = () => scale;
+    // Bottom-bar zoom buttons (mockup chrome) zoom around the viewport centre.
+    getScale.zoomTo = function (next) {
+        const rect = wrap.getBoundingClientRect();
+        zoom(next, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    };
+    return getScale;
 }

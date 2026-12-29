@@ -10,9 +10,12 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiMeRouteImport } from './routes/api/me'
+import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiStoryboardRouteImport } from './routes/api/storyboard'
+import { Route as ApiTrashRouteImport } from './routes/api/trash'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as ApiAuthLoginRouteImport } from './routes/api/auth/login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api/auth/logout'
@@ -27,6 +30,11 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -37,9 +45,19 @@ const ApiMeRoute = ApiMeRouteImport.update({
   path: '/api/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSearchRoute = ApiSearchRouteImport.update({
+  id: '/api/search',
+  path: '/api/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiStoryboardRoute = ApiStoryboardRouteImport.update({
   id: '/api/storyboard',
   path: '/api/storyboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTrashRoute = ApiTrashRouteImport.update({
+  id: '/api/trash',
+  path: '/api/trash',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
@@ -85,9 +103,12 @@ const ApiMediaUploadRoute = ApiMediaUploadRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
+  '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -99,9 +120,12 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
+  '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -114,9 +138,12 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboard': typeof DashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
+  '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -130,9 +157,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/dashboard'
     | '/reset-password'
     | '/api/me'
+    | '/api/search'
     | '/api/storyboard'
+    | '/api/trash'
     | '/auth/callback'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -144,9 +174,12 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/dashboard'
     | '/reset-password'
     | '/api/me'
+    | '/api/search'
     | '/api/storyboard'
+    | '/api/trash'
     | '/auth/callback'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -158,9 +191,12 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/dashboard'
     | '/reset-password'
     | '/api/me'
+    | '/api/search'
     | '/api/storyboard'
+    | '/api/trash'
     | '/auth/callback'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -173,9 +209,12 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardRoute: typeof DashboardRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiMeRoute: typeof ApiMeRoute
+  ApiSearchRoute: typeof ApiSearchRoute
   ApiStoryboardRoute: typeof ApiStoryboardRoute
+  ApiTrashRoute: typeof ApiTrashRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
@@ -195,6 +234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -209,11 +255,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/search': {
+      id: '/api/search'
+      path: '/api/search'
+      fullPath: '/api/search'
+      preLoaderRoute: typeof ApiSearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/storyboard': {
       id: '/api/storyboard'
       path: '/api/storyboard'
       fullPath: '/api/storyboard'
       preLoaderRoute: typeof ApiStoryboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/trash': {
+      id: '/api/trash'
+      path: '/api/trash'
+      fullPath: '/api/trash'
+      preLoaderRoute: typeof ApiTrashRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/callback': {
@@ -277,9 +337,12 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardRoute: DashboardRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiMeRoute: ApiMeRoute,
+  ApiSearchRoute: ApiSearchRoute,
   ApiStoryboardRoute: ApiStoryboardRoute,
+  ApiTrashRoute: ApiTrashRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,
