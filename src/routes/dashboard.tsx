@@ -407,6 +407,7 @@ function Dashboard() {
     <AppShell
       active="dashboard"
       activeFilter={activeFilter}
+      activeAppView={appView}
       searchValue={query}
       onSearchChange={(value) => {
         setQuery(value);

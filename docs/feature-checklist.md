@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 78 / 90 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 79 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -67,7 +67,7 @@
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
 
-## Views & organization (schema/phase-gated) — 8/13
+## Views & organization (schema/phase-gated) — 11/15
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
@@ -98,7 +98,7 @@
 - [ ] Journal / memory archive
 - [ ] Collaboration, sharing, invites (by design: private single-user V1)
 
-## Google-app dashboard & cross-app tags (new request) — 9/9
+## Google-app dashboard & cross-app tags (new request) — 10/10
 
 - [x] Drive page (`/dashboard?view=files`): upload documents (pdf/office/odf/txt/csv/md/json/rtf), images (jpg/png/gif/webp/bmp/avif), zip/rar/7z archives, videos (mp4/webm/mov/avi/3gp/mpeg) and audio — folders = board pages, multi-type "Add new" upload, 25 MB cap; reading view plays videos, embeds nothing for docs and shows an Open card instead
 - [x] YouTube page (`/dashboard?view=watch`): primary “Add new” (saves a link) + Add link / Add screenshot; watch tiles with real YouTube thumbnails, uploaded videos playable inline
@@ -109,6 +109,7 @@
 - [x] "All pages" chip carries a grid icon on every app page (PagesChipsRow)
 - [x] Tag ↔ page relationship: visiting a page (e.g. Kilanja) shows everything posted there across Drive, Messages and YouTube — assignment + `#hashtag` name matching (`#BibleStudy` ↔ "Bible Study"), dock links carry `?page=` across all apps
 - [x] Board tools icons-only with names on hover, grouped Google-Docs-style with dividers (create / data / settings on header; views / search / tags+pages / filters on toolbar) — CSS tooltips + aria-labels, mobile-friendly
+- [x] Sidebar **Apps** dropdown links every useful page (Messages, Drive, YouTube, Calendar, Contacts) with brand icons, active-page pill highlight (SSR-safe mount gate) and `?page=` preserved across jumps
 
 ## Mobile, PWA & production — 9/10
 
@@ -116,7 +117,7 @@
 - [x] Pending local copy works offline (board restore without server)
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 102/102 pass (13 files)
+- [x] Tests: 106/106 pass (13 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`
