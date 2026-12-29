@@ -74,76 +74,114 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+
+/*
+ * Jmail/Gmail palette (jmail.world): Google Sans type with Roboto/Arial
+ * fallbacks, #202124 text on white/#f8fafd surfaces, #f1f3f4 fields and
+ * hovers, #dadce0 borders, #1a73e8 actions, #d3e3fd selected pills.
+ * The slate/blue/emerald scales are remapped to those neutrals so existing
+ * utility classes across the dashboard render in Jmail colors.
+ */
+@theme {
+  --font-sans: "Google Sans", Roboto, Arial, ui-sans-serif, system-ui, sans-serif;
+  --color-slate-50: #f8f9fa;
+  --color-slate-100: #f1f3f4;
+  --color-slate-200: #e8eaed;
+  --color-slate-300: #dadce0;
+  --color-slate-400: #9aa0a6;
+  --color-slate-500: #80868b;
+  --color-slate-600: #5f6368;
+  --color-slate-700: #3c4043;
+  --color-slate-800: #202124;
+  --color-slate-900: #202124;
+  --color-slate-950: #171717;
+  --color-blue-50: #e8f0fe;
+  --color-blue-100: #d3e3fd;
+  --color-blue-200: #aecbfa;
+  --color-blue-300: #8ab4f8;
+  --color-blue-400: #4285f4;
+  --color-blue-500: #1a73e8;
+  --color-blue-600: #1a73e8;
+  --color-blue-700: #1967d2;
+  --color-blue-800: #174ea6;
+  --color-blue-900: #174ea6;
+  --color-blue-950: #001d35;
+  --color-emerald-100: #ceead6;
+  --color-emerald-500: #34a853;
+  --color-emerald-600: #137333;
+  --color-emerald-700: #0d652d;
+}
+
 :root {
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.129 0.042 264.695);
+  --background: oklch(0.984 0.005 258.324); /* #f8fafd */
+  --foreground: oklch(0.248 0.006 271.176); /* #202124 */
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.129 0.042 264.695);
+  --card-foreground: oklch(0.248 0.006 271.176);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.208 0.042 265.755);
-  --primary-foreground: oklch(0.984 0.003 247.858);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.208 0.042 265.755);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.968 0.007 247.896);
-  --accent-foreground: oklch(0.208 0.042 265.755);
-  --destructive: oklch(0.577 0.245 27.325);
+  --primary: oklch(0.495 0.199 260.601); /* #0b57d0 */
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.963 0.003 228.784); /* #f1f3f4 */
+  --secondary-foreground: oklch(0.224 0.059 246.720); /* #001d35 */
+  --muted: oklch(0.963 0.003 228.784);
+  --muted-foreground: oklch(0.498 0.009 253.914); /* #5f6368 */
+  --accent: oklch(0.953 0.021 261.772); /* #e8f0fe */
+  --accent-foreground: oklch(0.224 0.059 246.720);
+  --destructive: oklch(0.578 0.206 29.013); /* #d93025 */
   --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.04 256.788);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.984 0.003 247.858);
-  --sidebar-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-primary: oklch(0.208 0.042 265.755);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.968 0.007 247.896);
-  --sidebar-accent-foreground: oklch(0.208 0.042 265.755);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.04 256.788);
+  --border: oklch(0.894 0.006 264.530); /* #dadce0 */
+  --input: oklch(0.894 0.006 264.530);
+  --ring: oklch(0.574 0.195 257.858); /* #1a73e8 */
+  --chart-1: oklch(0.574 0.195 257.858); /* #1a73e8 */
+  --chart-2: oklch(0.648 0.160 148.495); /* #34a853 */
+  --chart-3: oklch(0.830 0.170 84.014); /* #fbbc04 */
+  --chart-4: oklch(0.626 0.206 29.077); /* #ea4335 */
+  --chart-5: oklch(0.541 0.247 293.009); /* #7c3aed */
+  --sidebar: oklch(0.984 0.005 258.324);
+  --sidebar-foreground: oklch(0.248 0.006 271.176);
+  --sidebar-primary: oklch(0.495 0.199 260.601);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.912 0.040 260.147); /* #d3e3fd */
+  --sidebar-accent-foreground: oklch(0.224 0.059 246.720);
+  --sidebar-border: oklch(0.953 0.021 261.772);
+  --sidebar-ring: oklch(0.574 0.195 257.858);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
+  --background: oklch(0.248 0.006 271.176); /* #202124 */
+  --foreground: oklch(0.920 0.005 260);
+  --card: oklch(0.277 0.000 89.876); /* #282828 */
+  --card-foreground: oklch(0.920 0.005 260);
   --popover: var(--card);
   --popover-foreground: var(--card-foreground);
-  --primary: oklch(0.929 0.013 255.508);
-  --primary-foreground: oklch(0.208 0.042 265.755);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.984 0.003 247.858);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.551 0.027 264.364);
+  --primary: oklch(0.825 0.080 260.263); /* #a8c7fa */
+  --primary-foreground: oklch(0.310 0.070 260);
+  --secondary: oklch(0.313 0.006 271.239); /* #303134 */
+  --secondary-foreground: oklch(0.920 0.005 260);
+  --muted: oklch(0.313 0.006 271.239);
+  --muted-foreground: oklch(0.827 0.004 157.159); /* #c4c7c5 */
+  --accent: oklch(0.313 0.006 271.239);
+  --accent-foreground: oklch(0.920 0.005 260);
+  --destructive: oklch(0.812 0.040 17);
+  --destructive-foreground: oklch(0.248 0.006 271.176);
+  --border: oklch(0.450 0.008 260); /* #444746-ish */
+  --input: oklch(0.450 0.008 260);
+  --ring: oklch(0.825 0.080 260.263);
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.551 0.027 264.364);
+  --sidebar: oklch(0.230 0.006 271);
+  --sidebar-foreground: oklch(0.920 0.005 260);
+  --sidebar-primary: oklch(0.825 0.080 260.263);
+  --sidebar-primary-foreground: oklch(0.310 0.070 260);
+  --sidebar-accent: oklch(0.400 0.090 246);
+  --sidebar-accent-foreground: oklch(0.590 0.120 260);
+  --sidebar-border: oklch(0.450 0.008 260);
+  --sidebar-ring: oklch(0.825 0.080 260.263);
 }
 
 @layer base {
@@ -154,13 +192,15 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
   }
 }
 
 .keypad-recovery {
-  --unlock-background: #87cefa;
-  --unlock-text: #22303f;
-  --unlock-input: #f4f8fb;
+  --unlock-background: #f8fafd;
+  --unlock-text: #202124;
+  --unlock-input: #f1f3f4;
   min-height: 100dvh;
   display: flex;
   align-items: center;
@@ -168,13 +208,13 @@
   padding: 24px;
   background: var(--unlock-background);
   color: var(--unlock-text);
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-family: "Google Sans", Roboto, Arial, sans-serif;
 }
 .keypad-recovery-form { width: 360px; max-width: 100%; }
 .keypad-recovery-form h1 { font-size: 22px; font-weight: 600; }
 .keypad-recovery-form p { margin: 12px 0; font-size: 14px; }
 .keypad-recovery-form label { display: block; margin: 16px 0 6px; font-size: 14px; }
-.keypad-recovery-form input { width: 100%; padding: 11px; border-radius: 9px; background: var(--unlock-input); border: 1px solid var(--unlock-text); }
-.keypad-recovery-form button { display: block; width: 100%; margin-top: 14px; padding: 11px; border-radius: 9px; background: var(--unlock-text); color: var(--unlock-input); cursor: pointer; }
+.keypad-recovery-form input { width: 100%; padding: 11px; border-radius: 9px; background: var(--unlock-input); border: 1px solid #dadce0; }
+.keypad-recovery-form button { display: block; width: 100%; margin-top: 14px; padding: 11px; border-radius: 9px; background: #1a73e8; color: #fff; cursor: pointer; }
 .keypad-recovery-form button:disabled { opacity: .6; cursor: wait; }
 .keypad-recovery-form a { text-decoration: underline; }

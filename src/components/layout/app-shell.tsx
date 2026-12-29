@@ -143,7 +143,7 @@ export function AppShell({
   const initial = userLabel ? userLabel.charAt(0).toUpperCase() : "S";
 
   return (
-    <div className="min-h-dvh bg-[#f6f8fc] text-slate-800">
+    <div className="min-h-dvh bg-[#f8fafd] text-slate-800">
       {/* Top bar — JMail structure: menu, logo, pill search, actions, avatar */}
       <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="flex h-16 items-center gap-1 px-3 sm:gap-2 sm:px-4">
@@ -250,7 +250,7 @@ export function AppShell({
         {/* Sidebar — JMail sections rebuilt with real Scylla data */}
         <aside
           className={cn(
-            "fixed bottom-0 left-0 top-16 z-40 w-[268px] shrink-0 overflow-y-auto bg-[#f6f8fc] pb-28 transition-transform duration-200",
+            "fixed bottom-0 left-0 top-16 z-40 w-[268px] shrink-0 overflow-y-auto bg-[#f8fafd] pb-28 transition-transform duration-200",
             "lg:sticky lg:h-[calc(100dvh-4rem)] lg:pb-24",
             navOpen ? "translate-x-0" : "-translate-x-full lg:-ml-[268px]",
           )}

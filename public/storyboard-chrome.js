@@ -202,7 +202,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             const line = document.createElementNS(NS, "line");
             line.setAttribute("x1", String(cx)); line.setAttribute("y1", String(cy));
             line.setAttribute("x2", String(x)); line.setAttribute("y2", String(y));
-            line.setAttribute("stroke", "rgba(255,255,255,.55)"); line.setAttribute("stroke-width", "2");
+            line.setAttribute("stroke", "rgba(95,99,104,.45)"); line.setAttribute("stroke-width", "2");
             svg.appendChild(line);
             const g = document.createElementNS(NS, "g");
             g.style.cursor = "pointer";
@@ -212,7 +212,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             rect.setAttribute("fill", branch.note.color || "#fff3a6");
             const text = document.createElementNS(NS, "text");
             text.setAttribute("x", String(x)); text.setAttribute("y", String(y + 5));
-            text.setAttribute("text-anchor", "middle"); text.setAttribute("font-size", "14"); text.setAttribute("fill", "#233140");
+            text.setAttribute("text-anchor", "middle"); text.setAttribute("font-size", "14"); text.setAttribute("fill", "#202124");
             const label = noteTitle(branch.note);
             text.textContent = label.length > 24 ? label.slice(0, 23) + "…" : label;
             g.append(rect, text);
@@ -221,7 +221,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         });
         const center = document.createElementNS(NS, "circle");
         center.setAttribute("cx", String(cx)); center.setAttribute("cy", String(cy)); center.setAttribute("r", "52");
-        center.setAttribute("fill", "#1f7ae0");
+        center.setAttribute("fill", "#1a73e8");
         const centerText = document.createElementNS(NS, "text");
         centerText.setAttribute("x", String(cx)); centerText.setAttribute("y", String(cy + 6));
         centerText.setAttribute("text-anchor", "middle"); centerText.setAttribute("font-size", "19"); centerText.setAttribute("font-weight", "700"); centerText.setAttribute("fill", "#fff");

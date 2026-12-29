@@ -1,6 +1,6 @@
 function readFileAsData(f, cb) { const r = new FileReader(); r.addEventListener("load", function () { cb(r.result); }); r.readAsDataURL(f); }
 export function initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale }) {
-const PEN_COLORS = ["#22303f", "#337ab7", "#c0392b", "#1e7d46", "#e67e22", "#7d3c98"];
+const PEN_COLORS = ["#202124", "#1a73e8", "#d93025", "#137333", "#e8710a", "#9334e6"];
 /* ---------- images ---------- */
 let pendingImageNote = null;
 function pickImageFor(n) { if (n.locked) {

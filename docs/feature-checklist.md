@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 71 / 86 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 72 / 87 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -28,9 +28,10 @@
 - [x] Keypad lock screen + email-verified password reset page (`/reset-password`)
 - [x] Fixed-account login/logout; owner-only media access via 60-second signed URLs
 
-## Board chrome (owner mockup) — 10/10
+## Board chrome (owner mockup) — 11/11
 
-- [x] Navy header: Add Sticky / Add Image / Sync Now / Settings / Export / Trash / Log out + live sync status
+- [x] Jmail/Gmail theme (jmail.world palette + type): Google Sans/Roboto stack, #202124 text on white/#f8fafd chrome, #1a73e8 actions, #d3e3fd selected pills, #dadce0 borders — board + dashboard tokens (slate/blue scales remapped)
+- [x] Header: Add Sticky / Add Image / Sync Now / Settings / Export / Trash / Log out + live sync status
 - [x] View tabs: Freeform (default), Grid, List — same records
 - [x] Ctrl+K search + All/Images filters on the board
 - [x] Fullscreen toggle
@@ -38,7 +39,7 @@
 - [x] Board right rail (AI Assistant / Upcoming Events / Quick Stats) removed per owner request — live stats + upcoming due-tasks stay on the dashboard
 - [x] JSON export of the whole board (download)
 - [x] Backup import — restore a Story-Board JSON file (validated, with confirm)
-- [x] 7 Bigogwe photo backgrounds + Cork/Midnight/Ocean/Paper, selectable & persisted — photos fit the screen (cover on the viewport layer) and stay fixed while the board scrolls over them
+- [x] 7 Bigogwe photo backgrounds + Cork/Midnight/Ocean/Paper, selectable & persisted — photos fit the screen (cover on the viewport layer) and stay fixed while the board scrolls over them; solid Midnight/Ocean/Paper rules restored in Jmail values (#202124 / #174ea6 / #f8fafd)
 - [x] Board responsive pass (≤640px: 16px inputs, compact chrome)
 
 ## Command Center dashboard — JMail structure (`/dashboard`) — 10/10
