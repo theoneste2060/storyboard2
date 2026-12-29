@@ -6,6 +6,7 @@
 import { initializeBoardPages } from './storyboard-pages.js';
 import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, stripMediaTextBlock } from './storyboard-text-tools.js';
 import { createCalendarView } from './storyboard-calendar.js';
+import { createKanbanDrag } from './storyboard-kanban-dnd.js';
 export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, hasMediaText, parseMediaText, stripMediaTextBlock, withMediaText, recurrenceSpawnForCompletion } from './storyboard-text-tools.js';
 
 export function noteHasImage(n) {
@@ -23,23 +24,8 @@ export function noteMatchesQuery(n, query) {
         return true;
     return ((n && n.text) || "").toLowerCase().includes(q);
 }
-export function filterNotes(notes, { query = "", filter = "all" } = {}) {
-    return (notes || []).filter(function (n) {
-        if (filter === "images" && !noteHasImage(n))
-            return false;
-        return noteMatchesQuery(n, query);
-    });
-}
-export function computeBoardStats(notes) {
-    const list = notes || [];
-    return {
-        notes: list.length,
-        images: list.filter(noteHasImage).length,
-        drawings: list.filter(noteHasDrawing).length,
-        audio: list.filter(noteHasAudio).length,
-        locked: list.filter(function (n) { return !!n.locked; }).length,
-    };
-}
+export function filterNotes(notes, { query = "", filter = "all" } = {}) { return (notes || []).filter(function (n) { if (filter === "images" && !noteHasImage(n)) return false; return noteMatchesQuery(n, query); }); }
+export function computeBoardStats(notes) { const list = notes || []; return { notes: list.length, images: list.filter(noteHasImage).length, drawings: list.filter(noteHasDrawing).length, audio: list.filter(noteHasAudio).length, locked: list.filter(function (n) { return !!n.locked; }).length }; }
 export function noteTitle(n) { const lines = stripMediaTextBlock((n && n.text) || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean); return lines.length ? lines[0] : "Untitled sticky"; }
 
 
@@ -177,6 +163,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         tags.forEach(function (x) { const opt = document.createElement("option"); opt.value = x.tag; opt.textContent = x.tag + " (" + x.count + ")"; sel.appendChild(opt); });
         sel.value = tags.some(function (x) { return x.tag === current; }) ? current : "";
     }
+    const kanbanDrag = createKanbanDrag({ getNotes: getNotes, parseTask: parseTask, onToggleTask: function (key) { trackChanges(); toggleTaskByKey(key); } });
     function makeJumpable(el, note) {
         el.setAttribute("role", "button");
         el.tabIndex = 0;
@@ -219,6 +206,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         const toggle = taskToggleButton(note);
         if (toggle)
             card.appendChild(toggle);
+        kanbanDrag.makeDraggable(card, note);
         return card;
     }
     function renderKanban(list) {
@@ -230,6 +218,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             const h = document.createElement("h3");
             h.textContent = col.label + " · " + col.notes.length;
             section.appendChild(h);
+            kanbanDrag.attachDropTarget(section, col);
             col.notes.forEach(function (n) { section.appendChild(miniCard(n)); });
             wrap.appendChild(section);
         });

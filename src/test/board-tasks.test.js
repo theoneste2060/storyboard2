@@ -13,6 +13,7 @@ import {
   stripMediaTextBlock,
   withMediaText,
 } from "../../public/storyboard-text-tools.js";
+import { createKanbanDrag } from "../../public/storyboard-kanban-dnd.js";
 
 describe("board recurring-task helpers (mirror of lib/dashboard)", () => {
   it("parses interval and weekday recurrences", () => {
@@ -92,5 +93,89 @@ describe("board task toggle (Kanban/List buttons)", () => {
     expect(parseTask({ text: toggleTaskText("\u2610 Gym") })?.done).toBe(true);
     expect(toggleTaskText("\u2611 Gym")).toBe("\u2610 Gym");
     expect(parseTask({ text: "plain note" })).toBeNull();
+  });
+});
+
+function fakeEl() {
+  const classes = new Set();
+  const el = {
+    listeners: {},
+    draggable: false,
+    classList: {
+      add: (c) => classes.add(c),
+      remove: (c) => classes.delete(c),
+      contains: (c) => classes.has(c),
+    },
+    addEventListener(type, fn) { (el.listeners[type] ||= []).push(fn); },
+    contains(other) { return other === el; },
+    fire(type, ev = {}) {
+      const event = { preventDefault() {}, relatedTarget: null, ...ev };
+      (el.listeners[type] || []).forEach((fn) => fn(event));
+      return event;
+    },
+  };
+  return el;
+}
+
+describe("kanban drag & drop", () => {
+  const notes = [
+    { client_key: "a", text: "\u2610 Open task" },
+    { client_key: "b", text: "\u2611 Done task" },
+    { client_key: "c", text: "plain note" },
+    { client_key: "d", text: "\u2610 Locked task", locked: true },
+  ];
+  function setup() {
+    const toggled = [];
+    const drag = createKanbanDrag({
+      getNotes: () => notes,
+      parseTask: (n) => parseTask(n),
+      onToggleTask: (k) => toggled.push(k),
+    });
+    return { drag, toggled };
+  }
+
+  it("makes only unlocked task cards draggable", () => {
+    const { drag } = setup();
+    const [a, b, c, d] = [fakeEl(), fakeEl(), fakeEl(), fakeEl()];
+    drag.makeDraggable(a, notes[0]);
+    drag.makeDraggable(b, notes[1]);
+    drag.makeDraggable(c, notes[2]);
+    drag.makeDraggable(d, notes[3]);
+    expect(a.draggable).toBe(true);
+    expect(b.draggable).toBe(true);
+    expect(c.draggable).toBe(false);
+    expect(d.draggable).toBe(false);
+  });
+
+  it("toggling happens only when the target column state differs", () => {
+    const { drag, toggled } = setup();
+    const cardA = fakeEl();
+    const doneCol = fakeEl();
+    const todoCol = fakeEl();
+    drag.makeDraggable(cardA, notes[0]);
+    drag.attachDropTarget(doneCol, { id: "done", label: "\u2611 Done" });
+    drag.attachDropTarget(todoCol, { id: "todo", label: "\u2610 To do" });
+    cardA.fire("dragstart", { dataTransfer: { setData() {} } });
+    doneCol.fire("dragover");
+    expect(doneCol.classList.contains("drop-target")).toBe(true);
+    doneCol.fire("drop");
+    expect(toggled).toEqual(["a"]);
+    expect(doneCol.classList.contains("drop-target")).toBe(false);
+    cardA.fire("dragstart", { dataTransfer: { setData() {} } });
+    todoCol.fire("drop");
+    expect(toggled).toEqual(["a"]);
+  });
+
+  it("notes column accepts no drops", () => {
+    const { drag, toggled } = setup();
+    const cardA = fakeEl();
+    const notesCol = fakeEl();
+    drag.makeDraggable(cardA, notes[0]);
+    drag.attachDropTarget(notesCol, { id: "notes", label: "Notes" });
+    cardA.fire("dragstart", { dataTransfer: { setData() {} } });
+    notesCol.fire("dragover");
+    notesCol.fire("drop");
+    expect(notesCol.classList.contains("drop-target")).toBe(false);
+    expect(toggled).toEqual([]);
   });
 });
