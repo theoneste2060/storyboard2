@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   appendPage,
+  emptyPagesStore,
   MAIN_DASHBOARD_PAGE_ID,
   newDashboardPageId,
   PAGE_STORE_KEY,
@@ -25,15 +26,20 @@ export function pageChipClass(active: boolean): string {
 }
 
 export function useBoardPages(onActivePageChange: (pageId: string | null) => void) {
-  const [pagesState, setPagesState] = useState<PagesStoreLike>(() => {
-    try {
-      return parsePagesStore(window.localStorage.getItem(PAGE_STORE_KEY));
-    } catch {
-      return parsePagesStore(null);
-    }
-  });
+  // Start from the empty store so SSR and the first client render match
+  // (no hydration mismatch); the real localStorage pages load in a mount effect.
+  const [pagesState, setPagesState] = useState<PagesStoreLike>(emptyPagesStore);
   const pagesRef = useRef(pagesState);
   const activePageRef = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      const stored = parsePagesStore(window.localStorage.getItem(PAGE_STORE_KEY));
+      pagesRef.current = stored;
+      setPagesState(stored);
+    } catch {
+      // storage unavailable — keep the default Main-only store
+    }
+  }, []);
 
   const persistPages = useCallback((next: PagesStoreLike) => {
     pagesRef.current = next;
@@ -54,6 +60,8 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
         url.searchParams.set("page", pageId);
       else url.searchParams.delete("page");
       window.history.replaceState(null, "", url);
+      // replaceState fires no event — tell listeners (e.g. the dock) explicitly
+      window.dispatchEvent(new Event("scylla:page"));
     } catch {
       // URL sync is best-effort
     }

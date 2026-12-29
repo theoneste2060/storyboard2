@@ -120,6 +120,7 @@ export async function createDashboardSticky(
   deps: DashboardCreateDeps,
   text: string,
   mediaFields: StickyMediaFields = {},
+  color?: string,
 ): Promise<string | null> {
   if (!deps.ready)
     return null;
@@ -127,6 +128,7 @@ export async function createDashboardSticky(
   const note = {
     ...buildQuickCaptureNote({ text, existingCount: deps.existingCount, clientKey }),
     ...mediaFields,
+    ...(color ? { color } : {}),
   };
   const ok = await deps.postBoard({ notes: [note], deleted: [] });
   if (!ok)
@@ -199,4 +201,58 @@ export async function saveLinkToBoard(
     return "invalid";
   const key = await createDashboardSticky(deps, url);
   return key ? "saved" : "failed";
+}
+
+/** Compose-box submit: save the quick-capture sticky with its picked color. */
+export async function submitComposeSticky(
+  deps: DashboardCreateDeps & {
+    setBusy: (busy: boolean) => void;
+    setNotice: (notice: string | null) => void;
+  },
+  text: string,
+  color: string,
+): Promise<boolean> {
+  deps.setBusy(true);
+  deps.setNotice(null);
+  const key = await createDashboardSticky(deps, text, {}, color);
+  deps.setBusy(false);
+  if (key)
+    deps.setNotice("Saved to your board. It will appear on the visual board.");
+  else deps.setNotice("Could not save the sticky. Try again from the board.");
+  return key !== null;
+}
+
+/** Move stickies to trash (board delete). */
+export async function deleteStickyKeys(
+  deps: {
+    postBoard: DashboardCreateDeps["postBoard"];
+    setBusy: (busy: boolean) => void;
+    setNotice: (notice: string | null) => void;
+  },
+  keys: string[],
+): Promise<boolean> {
+  if (!keys.length)
+    return false;
+  deps.setBusy(true);
+  const ok = await deps.postBoard({ notes: [], deleted: keys });
+  deps.setBusy(false);
+  if (ok)
+    deps.setNotice(
+      keys.length === 1
+        ? "Moved to trash. Restore it from the board's Trash."
+        : `Moved ${keys.length} stickies to trash.`,
+    );
+  else deps.setNotice("Could not delete. Try again from the board.");
+  return ok;
+}
+
+/** Prompt for a new page name (sidebar "New page"); null = cancelled/empty. */
+export function promptNewPageName(): string | null {
+  const name = window.prompt(
+    "Name your new page (use it as #tag in stickies to gather everything here):",
+  );
+  if (name === null)
+    return null;
+  const trimmed = name.trim();
+  return trimmed || null;
 }

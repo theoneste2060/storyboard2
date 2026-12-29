@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 77 / 90 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 78 / 90 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -80,6 +80,7 @@
 - [ ] Tags + note_tags tables/UI (needs schema)
 - [x] Pin / favourite / star — ★ text convention: sidebar **Important** filter + count, ☆/★ toggle in the reading view, amber ★ badge on rows (works without the Phase 1 schema)
 - [x] Sidebar dropdown sections — **Library** and **Labels** collapse/expand with a chevron; Board links (Freeform board, Trash) stay visible
+- [x] Sidebar **Pages** menu — collapsible dropdown linking every page (All pages, Main, …) with per-page sticky counts; selecting a page sets `?page=` (preserved across dock jumps and views), **+ New page** creates and opens a page; URL/localStorage reads moved to mount effects so there is no hydration mismatch
 - [ ] Note title & version fields wired
 - [ ] Archives
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)

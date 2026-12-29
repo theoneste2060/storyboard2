@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ChevronDown,
+  Folder,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   Menu,
   Mic,
   PenLine,
+  Plus,
   Search,
   Settings,
   Sparkles,
@@ -20,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 
+import type { BoardPage } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
 
 export type ShellFilter = "all" | "images" | "drawings" | "audio" | "locked" | "tasks" | "important";
@@ -42,6 +45,12 @@ type AppShellProps = {
   importantCount?: number | null | undefined;
   hashtags?: { tag: string; count: number }[] | undefined;
   onTag?: (tag: string) => void;
+  /** Board pages (Main + user pages) linked in the sidebar Pages menu. */
+  pages?: BoardPage[] | undefined;
+  activePageId?: string | null | undefined;
+  pageCounts?: Record<string, number> | undefined;
+  onSelectPage?: (pageId: string | null) => void;
+  onNewPage?: () => void;
   trashCount?: number | null | undefined;
   userLabel?: string | null;
 };
@@ -156,6 +165,23 @@ export function AppDock({
       /* keep the prop-based default */
     }
   }, []);
+  // Re-read ?page= when it changes without a navigation (the sidebar sets it
+  // with history.replaceState, which fires no event) or on back/forward.
+  useEffect(() => {
+    const readPage = () => {
+      try {
+        setPageParam(new URLSearchParams(window.location.search).get("page"));
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener("popstate", readPage);
+    window.addEventListener("scylla:page", readPage);
+    return () => {
+      window.removeEventListener("popstate", readPage);
+      window.removeEventListener("scylla:page", readPage);
+    };
+  }, []);
   const withPage = (href: string) =>
     pageParam ? `${href}${href.includes("?") ? "&" : "?"}page=${encodeURIComponent(pageParam)}` : href;
   const itemClass =
@@ -218,12 +244,18 @@ export function AppShell({
   importantCount,
   hashtags,
   onTag,
+  pages,
+  activePageId,
+  pageCounts,
+  onSelectPage,
+  onNewPage,
   trashCount,
   userLabel,
 }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(true);
+  const [pagesOpen, setPagesOpen] = useState(true);
   const [labelsOpen, setLabelsOpen] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -415,6 +447,43 @@ export function AppShell({
               <NavCount value={trashCount} />
             </a>
           </nav>
+
+          <SidebarSection
+            title="Pages"
+            open={pagesOpen}
+            onToggle={() => setPagesOpen((open) => !open)}
+          >
+            <nav className="space-y-0.5 px-3" aria-label="Pages">
+              <button
+                type="button"
+                onClick={() => onSelectPage?.(null)}
+                aria-pressed={!activePageId}
+                className={navItemClass(!activePageId)}
+              >
+                <LayoutGrid className="size-5 shrink-0" aria-hidden="true" /> All pages
+                <NavCount value={noteCount} />
+              </button>
+              {(pages ?? []).map((page) => (
+                <button
+                  key={page.id}
+                  type="button"
+                  onClick={() => onSelectPage?.(page.id)}
+                  aria-pressed={activePageId === page.id}
+                  className={navItemClass(activePageId === page.id)}
+                  title={`${page.name} — everything posted to this page, across all apps`}
+                >
+                  <Folder className="size-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{page.name}</span>
+                  <NavCount value={pageCounts?.[page.id]} />
+                </button>
+              ))}
+              {onNewPage && (
+                <button type="button" onClick={onNewPage} className={navItemClass(false)}>
+                  <Plus className="size-5 shrink-0" aria-hidden="true" /> New page
+                </button>
+              )}
+            </nav>
+          </SidebarSection>
 
           <SidebarSection
             title="Labels"

@@ -492,6 +492,23 @@ export function filterNotesByPage(
   return notes.filter((note) => noteMatchesPage(note, pageId, store));
 }
 
+/** How many notes land on each page (assigned or #tag-matched) — for sidebar counts. */
+export function pageNoteCounts(
+  notes: BoardNoteLike[],
+  store: PagesStoreLike,
+): Record<string, number> {
+  const counts: Record<string, number> = {};
+  store.pages.forEach((pg) => {
+    counts[pg.id] = 0;
+  });
+  notes.forEach((note) => {
+    notePageIds(note, store).forEach((id) => {
+      counts[id] = (counts[id] ?? 0) + 1;
+    });
+  });
+  return counts;
+}
+
 /* ---------------- YouTube links ---------------- */
 
 export function youtubeIdFromText(text?: string | null): string | null {

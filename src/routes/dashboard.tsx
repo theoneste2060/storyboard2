@@ -9,6 +9,7 @@ import { ContactsView } from "@/components/dashboard/contacts-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
 import {
+  deleteStickyKeys,
   duplicateSticky,
   saveContactToBoard,
   toggleNoteText,
@@ -17,11 +18,12 @@ import {
   uploadScyllaFile,
   uploadScreenshotsToBoard,
   type DashboardCreateDeps,
+  promptNewPageName,
+  submitComposeSticky,
 } from "@/lib/dashboard-create";
 import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
-  buildQuickCaptureNote,
   filterNotesByPage,
   extractHashtags,
   greetingForHour,
@@ -34,6 +36,7 @@ import {
   noteHasDrawing,
   noteHasImage,
   noteTitle,
+  pageNoteCounts,
   parseAppView,
   parseTaskNote,
   type MediaFilter,
@@ -81,11 +84,10 @@ function Dashboard() {
   const [email, setEmail] = useState<string | null>(null);
   const [trashCount, setTrashCount] = useState<number | null>(null);
   const [query, setQuery] = useState("");
-  const [tab, setTab] = useState<Tab>(() => (initialSearchParam("tab") === "images" ? "images" : "all"));
-  const [mediaFilter, setMediaFilter] = useState<MediaFilter>(() => {
-    const value = initialSearchParam("filter");
-    return value && isMediaFilter(value) ? value : "all";
-  });
+  // URL params are applied in a mount effect (not initializers) so SSR and
+  // the first client render match — no hydration mismatch on ?view=/?page=.
+  const [tab, setTab] = useState<Tab>("all");
+  const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
   const [importantOnly, setImportantOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(0);
@@ -99,8 +101,16 @@ function Dashboard() {
   const [notice, setNotice] = useState<string | null>(null);
   const [dateParts, setDateParts] = useState<{ today: string; greeting: string } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
-  const [appView, setAppView] = useState<DashboardAppView | null>(() => parseAppView(initialSearchParam("view")));
-  const [activePageId, setActivePageId] = useState<string | null>(() => initialSearchParam("page"));
+  const [appView, setAppView] = useState<DashboardAppView | null>(null);
+  const [activePageId, setActivePageId] = useState<string | null>(null);
+  useEffect(() => {
+    const tabParam = initialSearchParam("tab");
+    if (tabParam === "images") setTab("images");
+    const filterParam = initialSearchParam("filter");
+    if (filterParam && isMediaFilter(filterParam)) setMediaFilter(filterParam);
+    setAppView(parseAppView(initialSearchParam("view")));
+    setActivePageId(initialSearchParam("page"));
+  }, []);
   const handleActivePageChange = useCallback((pageId: string | null) => {
     setActivePageId(pageId);
     setPage(0);
@@ -253,6 +263,11 @@ function Dashboard() {
     setNotice(`Folder “${name}” created — files you add now land in it.`);
   }
 
+  function askNewPage() {
+    const name = promptNewPageName();
+    if (name) createFolder(name);
+  }
+
   function askScreenshot() {
     const caption = window.prompt("Caption for this message screenshot:", "Message screenshot");
     if (caption === null)
@@ -265,39 +280,23 @@ function Dashboard() {
     event.preventDefault();
     const text = composeText.trim();
     if (!text || busy || status !== "ready") return;
-    setBusy(true);
-    setNotice(null);
-    const note = {
-      ...buildQuickCaptureNote({
-        text,
-        existingCount: notes.length,
-        clientKey: `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`,
-      }),
-      color: composeColor,
-    };
-    const ok = await postBoard({ notes: [note], deleted: [] });
-    setBusy(false);
+    const ok = await submitComposeSticky(
+      { ...createDeps(), setBusy, setNotice },
+      text,
+      composeColor,
+    );
     if (ok) {
-      assignCreated(note.client_key);
       setComposeText("");
       setComposeOpen(false);
-      setNotice("Saved to your board. It will appear on the visual board.");
-    } else {
-      setNotice("Could not save the sticky. Try again from the board.");
     }
   }
 
   async function deleteNotes(keys: string[]) {
     if (!keys.length || busy) return;
-    setBusy(true);
-    const ok = await postBoard({ notes: [], deleted: keys });
-    setBusy(false);
+    const ok = await deleteStickyKeys({ postBoard, setBusy, setNotice }, keys);
     if (ok) {
       setSelectedKeys((prev) => prev.filter((k) => !keys.includes(k)));
       setReadingKey((prev) => (prev && keys.includes(prev) ? null : prev));
-      setNotice(keys.length === 1 ? "Moved to trash. Restore it from the board's Trash." : `Moved ${keys.length} stickies to trash.`);
-    } else {
-      setNotice("Could not delete. Try again from the board.");
     }
   }
 
@@ -401,6 +400,7 @@ function Dashboard() {
   const hashtags = extractHashtags(notes);
   const taskCount = notes.filter((n) => parseTaskNote(n)).length;
   const importantCount = notes.filter((n) => isImportantNote(n)).length;
+  const pageCounts = pageNoteCounts(notes, pagesState);
   const upcoming = upcomingTaskNotes(notes, localDateString(), 14);
 
   return (
@@ -420,6 +420,11 @@ function Dashboard() {
       taskCount={taskCount}
       importantCount={importantCount}
       hashtags={hashtags}
+      pages={pagesState.pages}
+      activePageId={validActivePageId}
+      pageCounts={pageCounts}
+      onSelectPage={selectBoardPage}
+      onNewPage={askNewPage}
       onTag={(tag) => {
         setQuery(tag);
         setPage(0);

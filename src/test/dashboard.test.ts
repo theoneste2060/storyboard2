@@ -16,6 +16,7 @@ import {
   localDateString,
   noteSnippet,
   noteTitle,
+  pageNoteCounts,
   parseTaskDue,
   parseTaskNote,
   searchNotes,
@@ -202,5 +203,31 @@ describe("important stickies (star convention)", () => {
 
   it("keeps the star out of display titles", () => {
     expect(noteTitle({ client_key: "1", text: "★ Plan 2026 visit Bigogwe" })).toBe("Plan 2026 visit Bigogwe");
+  });
+});
+
+describe("sidebar page counts", () => {
+  const store = {
+    pages: [
+      { id: "main", name: "Main" },
+      { id: "pg-kilanja", name: "Kilanja" },
+    ],
+    assignments: { x: "pg-kilanja" },
+  };
+  const pageNotes: BoardNoteLike[] = [
+    { client_key: "u", text: "Unassigned note" },
+    { client_key: "x", text: "Assigned to Kilanja" },
+    { client_key: "y", text: "Tagged #kilanja elsewhere" },
+  ];
+
+  it("counts assigned + hashtag-matched notes per page, Main for the rest", () => {
+    const counts = pageNoteCounts(pageNotes, store);
+    expect(counts["main"]).toBe(2); // u (unassigned) + y (tag match also lands on main)
+    expect(counts["pg-kilanja"]).toBe(2); // x (assigned) + y (tag match)
+  });
+
+  it("starts every known page at zero", () => {
+    const counts = pageNoteCounts([], store);
+    expect(counts).toEqual({ main: 0, "pg-kilanja": 0 });
   });
 });
