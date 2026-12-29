@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 95 / 101 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 96 / 101 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -90,7 +90,7 @@
 - [x] Archives — `archived:` marker line on the sticky (text convention, no schema): archived stickies leave the dashboard lists/search/counts, Today brief, hashtag labels and every board view (freeform/Kanban/List/Timeline/Grid/Calendar via `filterNotes`), keeping pages/tags/media intact; archive from the reading view or the board toolbar (🗄, undo-tracked), restore/delete from the dashboard's Library → Archived section (counted, chip on rows)
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
 
-## Tasks, search, documents, graph & AI — 10/12
+## Tasks, search, documents, graph & AI — 11/12
 
 - [x] Tasks-lite: Add Task button, ☐/☑ stickies, dashboard Tasks filter + toggle, 📅 due dates (full tasks table awaits schema)
 - [x] Reminders/notifications (due-date surfacing built; push notifications pending)
@@ -101,7 +101,7 @@
 - [x] Searchable voice notes & screenshots — a `transcript:` block (voice) or `text in image:` block (screenshot/photo) saved on the sticky makes its spoken/shown words match dashboard search, board Ctrl+K and server search; reading view edits it with optional Web Speech dictation (typed/pasted fallback), titles/snippets strip the block, rows carry a 🔎 chip, and recurrence/due parsing ignores transcript words
 - [x] PDF viewer + annotations (Phase 3) — Drive stickies now carry their mime in the marker (`drive-file:<id>:<category>:<mime>`); opening a PDF sticky renders it inline (embed, with an Open/download button) and 📝 annotations typed below are saved on the sticky and listed under the document. Other document types still open/download externally
 - [x] Knowledge-graph-lite: hashtag mind map on the board (full graph needs link fields)
-- [ ] Story-Board AI assistant — panel present, disabled (Phase 4: cited sources + confirmation)
+- [x] Story-Board AI assistant — Ask-my-board panel (`/dashboard?view=assistant`, top-bar Story AI button + board ✨): on-device semantic search (Transformers.js embeddings, content-hash cache, keyword fallback) ranks stickies locally, then an optional free-tier LLM (Groq/Gemini/OpenRouter, server-held key via env) answers with cited sources; without a key it degrades to search-only
 - [x] Journal / memory archive — dedicated Journal page (`/dashboard?view=journal`, in the dock + Apps sidebar): one dated entry per day saved as a `📔 Journal — YYYY-MM-DD` + `journal:` marker sticky (prompts seeded; edits update the same sticky), entries from the board's 📔 Journal template recognised too, month-by-month memory archive, and an "On this day" resurfacing strip for same-day entries from earlier years
 - [ ] Collaboration, sharing, invites (by design: private single-user V1)
 
@@ -125,7 +125,7 @@
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 209/209 pass (19 files)
+- [x] Tests: 229/229 pass (20 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`

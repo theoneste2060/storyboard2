@@ -9,6 +9,7 @@ import { ContactsView } from "@/components/dashboard/contacts-view";
 import { JournalView } from "@/components/dashboard/journal-view";
 import { FlashcardsView } from "@/components/dashboard/flashcards-view";
 import { AccountView } from "@/components/dashboard/account-view";
+import { AssistantView } from "@/components/dashboard/assistant-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { TodayBrief } from "@/components/dashboard/today-brief";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
@@ -518,6 +519,7 @@ function Dashboard() {
         )}
 
         {status === "ready" && !reading && appView === "account" && <AccountView email={email} onBack={() => setAppView(null)} onProfileChange={(name, url) => { setDisplayName(name.trim() || null); setAvatarUrl(url); }} />}
+        {status === "ready" && !reading && appView === "assistant" && <AssistantView notes={notes} onBack={() => setAppView(null)} onOpenNote={(note) => { setAppView(null); setReadingKey(note.client_key); }} />}
 
         {status === "ready" && !reading && !appView && (
           <>

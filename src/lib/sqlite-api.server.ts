@@ -9,6 +9,7 @@ import {
   serializeNote,
   PAGES_STORE_CLIENT_KEY,
 } from './storyboard';
+import { handleAssistant } from './assistant-api.server';
 import {
   createSession,
   createUser,
@@ -253,6 +254,11 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
         user: { id: user.id, email: user.email, display_name: user.display_name, avatar_media_id: user.avatar_media_id },
         storage: 'sqlite',
       });
+    }
+    if (url.pathname === '/api/assistant') {
+      if (request.method !== 'POST') return json({ data: 0, error: 'Method not allowed.' }, 405);
+      const reply = await handleAssistant(body);
+      return json(reply.payload, reply.status);
     }
     if (url.pathname === '/api/profile') {
       if (request.method === 'POST') {

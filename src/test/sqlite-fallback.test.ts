@@ -505,3 +505,29 @@ describe('SQLite profile (display name + avatar)', () => {
     expect(response.status).toBe(400);
   });
 });
+
+describe('SQLite assistant endpoint', () => {
+  it('requires auth and degrades to search-only without a provider key', async () => {
+    const anon = await storyboardApi(req('/api/assistant', { method: 'POST', body: { question: 'cost?' } }));
+    expect(anon.status).toBe(401);
+
+    const savedKeys = ['GROQ_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'OPENROUTER_API_KEY', 'SCYLLA_AI_PROVIDER', 'SCYLLA_AI_MODEL'];
+    const stash = new Map(savedKeys.map((k) => [k, process.env[k]]));
+    for (const k of savedKeys) delete process.env[k];
+    try {
+      const cookie = await signup(uniqEmail('assistant'));
+      const res = await storyboardApi(
+        req('/api/assistant', { method: 'POST', cookie, body: { question: 'cost?', context: [{ key: 'k', text: '450k' }] } }),
+      );
+      expect(res.status).toBe(200);
+      const jsonBody: unknown = await res.json();
+      expect(JSON.stringify(jsonBody)).toContain('"search-only"');
+      expect(JSON.stringify(jsonBody)).toContain('"answer":null');
+    } finally {
+      for (const [k, v] of stash) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    }
+  });
+});

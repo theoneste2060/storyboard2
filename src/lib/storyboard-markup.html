@@ -208,6 +208,8 @@
   header [data-tip]:hover::after,#boardToolbar [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);background:#3c4043;color:#fff;padding:5px 10px;border-radius:8px;font-size:12px;white-space:nowrap;z-index:95;box-shadow:0 1px 2px rgba(60,64,67,.3);pointer-events:none}
   header button{padding:7px 9px;font-size:15px;background:transparent;color:#202124}
   header button:hover{background:#f1f3f4;box-shadow:none}
+  header a{display:inline-flex;align-items:center;padding:7px 9px;font-size:15px;color:#202124;text-decoration:none;border-radius:8px}
+  header a:hover{background:#f1f3f4}
   #addBtn{background:#1a73e8}
   #addBtn:hover{background:#1967d2}
   .view-tab,.filter-pill{padding:7px 10px}
@@ -305,6 +307,7 @@
   <button id="addImgBtn" class="ghost" data-tip="Add image" aria-label="Add image">🖼️</button>
   <button id="addTaskBtn" disabled data-tip="Tasks arrive with the Phase 1 schema (tags/tasks-lite)" aria-label="Add task">✓</button>
   <button id="templatesBtn" class="ghost" data-tip="Insert a starter sticky" aria-label="Templates">🧩</button>
+  <a id="askBtn" class="ghost" href="/dashboard?view=assistant" data-tip="Ask your board" aria-label="Ask your board">✨</a>
   <span class="tb-div" aria-hidden="true"></span>
   <button id="syncBtn" data-tip="Sync now" aria-label="Sync now">↻</button>
   <button id="exportBtn" class="ghost" data-tip="Export backup" aria-label="Export backup">⬇</button>

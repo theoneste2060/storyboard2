@@ -14,6 +14,7 @@ import { Route as BoardRouteImport } from './routes/board'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as ApiAssistantRouteImport } from './routes/api/assistant'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiNoteTagsRouteImport } from './routes/api/note-tags'
 import { Route as ApiPagesStoreRouteImport } from './routes/api/pages-store'
@@ -60,6 +61,11 @@ const LoginRoute = LoginRouteImport.update({
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAssistantRoute = ApiAssistantRouteImport.update({
+  id: '/api/assistant',
+  path: '/api/assistant',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMeRoute = ApiMeRouteImport.update({
@@ -179,6 +185,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/assistant': typeof ApiAssistantRoute
   '/api/me': typeof ApiMeRoute
   '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
@@ -208,6 +215,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/assistant': typeof ApiAssistantRoute
   '/api/me': typeof ApiMeRoute
   '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
@@ -238,6 +246,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/api/assistant': typeof ApiAssistantRoute
   '/api/me': typeof ApiMeRoute
   '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/reset-password'
+    | '/api/assistant'
     | '/api/me'
     | '/api/note-tags'
     | '/api/pages-store'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/reset-password'
+    | '/api/assistant'
     | '/api/me'
     | '/api/note-tags'
     | '/api/pages-store'
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/login'
     | '/reset-password'
+    | '/api/assistant'
     | '/api/me'
     | '/api/note-tags'
     | '/api/pages-store'
@@ -357,6 +369,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiAssistantRoute: typeof ApiAssistantRoute
   ApiMeRoute: typeof ApiMeRoute
   ApiNoteTagsRoute: typeof ApiNoteTagsRouteWithChildren
   ApiPagesStoreRoute: typeof ApiPagesStoreRoute
@@ -414,6 +427,13 @@ declare module '@tanstack/react-router' {
       path: '/reset-password'
       fullPath: '/reset-password'
       preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/assistant': {
+      id: '/api/assistant'
+      path: '/api/assistant'
+      fullPath: '/api/assistant'
+      preLoaderRoute: typeof ApiAssistantRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/me': {
@@ -602,6 +622,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiAssistantRoute: ApiAssistantRoute,
   ApiMeRoute: ApiMeRoute,
   ApiNoteTagsRoute: ApiNoteTagsRouteWithChildren,
   ApiPagesStoreRoute: ApiPagesStoreRoute,

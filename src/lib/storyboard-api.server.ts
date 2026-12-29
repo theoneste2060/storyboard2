@@ -3,6 +3,7 @@ import type { Database } from '@/integrations/supabase/types';
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
 import { fetchDeletedNotes, fetchNotes, normalizeNote, ownedMediaIds, searchNotesForUser, MEDIA_BUCKET, PAGES_STORE_CLIENT_KEY } from './storyboard';
 import { signupErrorMessage } from './signup-error';
+import { handleAssistant } from './assistant-api.server';
 
 const BOARD_EMAIL = 'theonestedev@gmail.com';
 
@@ -170,6 +171,11 @@ export async function storyboardApi(request: Request): Promise<Response> {
       return json({ data: 1, profile: profileBody(user) });
     }
     if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email, ...profileFields(user) } });
+    if (url.pathname === '/api/assistant') {
+      if (request.method !== 'POST') return json({ data: 0, error: 'Method not allowed.' }, 405);
+      const reply = await handleAssistant(body);
+      return json(reply.payload, reply.status);
+    }
     if (url.pathname === '/api/trash') return json({ data: 1, notes: await fetchDeletedNotes(supabase, user.id) });
     if (url.pathname === '/api/search') {
       const term = (url.searchParams.get('q') ?? '').trim().slice(0, 200);

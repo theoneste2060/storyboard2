@@ -242,17 +242,13 @@ export function AppShell({
           </div>
 
           <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <button
-              type="button"
-              disabled
-              title="Story AI arrives in Phase 4 — answers will cite your stickies"
-              className="hidden items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-400 md:inline-flex"
+            <a
+              href={withPage("/dashboard?view=assistant")}
+              title="Ask your stickies — answers cite your notes"
+              className="hidden items-center gap-1.5 rounded-full border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:border-purple-300 hover:text-purple-700 md:inline-flex"
             >
               <Sparkles className="size-4" aria-hidden="true" /> Story AI
-              <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-                Phase 4
-              </span>
-            </button>
+            </a>
             <a
               href="/board"
               title="Sync settings live on the board"
@@ -396,6 +392,9 @@ export function AppShell({
               </a>
               <a href={withPage("/dashboard?view=flashcards")} title="Flashcards — verse memory" className={navItemClass(currentApp === "flashcards")}>
                 <GraduationCap className="size-5 shrink-0 text-[#9334e6]" aria-hidden="true" /> Flashcards
+              </a>
+              <a href={withPage("/dashboard?view=assistant")} title="Assistant — ask your board" className={navItemClass(currentApp === "assistant")}>
+                <Sparkles className="size-5 shrink-0 text-[#9334e6]" aria-hidden="true" /> Assistant
               </a>
             </nav>
           </SidebarSection>
