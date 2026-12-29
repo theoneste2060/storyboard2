@@ -58,7 +58,8 @@ export function upcomingTasks(notes, today, days = 14) {
 const RECURRENCE_WEEKDAYS = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 const RECURRENCE_WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export function parseRecurrence(text) {
-    const every = /\bevery\s+([^#\n]*)/i.exec(text || "");
+    const clean = stripMediaTextBlock(text || "");
+    const every = /\bevery\s+([^#\n]*)/i.exec(clean);
     if (every) {
         const rest = (every[1] || "").trim();
         const interval = /^(\d+)?\s*(days?|weeks?|months?|years?)\b/i.exec(rest);
@@ -74,7 +75,7 @@ export function parseRecurrence(text) {
         }
         return null;
     }
-    const word = /\b(daily|weekly|monthly|yearly)\b/i.exec(text || "");
+    const word = /\b(daily|weekly|monthly|yearly)\b/i.exec(clean);
     if (word) {
         const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[word[1].toLowerCase()];
         if (unit)
@@ -573,4 +574,18 @@ export function withMediaText(text, kind, mediaText) {
 export function hasMediaText(note) {
     const parsed = parseMediaText(note);
     return !!(parsed && parsed.text.trim());
+}
+
+/* ---------- board recurring-task completion: spawn the next occurrence ---------- */
+export function recurrenceSpawnForCompletion(previousText, nextText, today) {
+    const before = parseTask({ text: previousText || "" });
+    const after = parseTask({ text: nextText || "" });
+    if (!before || before.done || !after || !after.done)
+        return null;
+    const recurrence = parseRecurrence(nextText || "");
+    if (!recurrence)
+        return null;
+    const due = parseDueDate({ text: nextText || "" }) || today;
+    const nextDue = nextRecurrenceDate(due, recurrence, today);
+    return { recurrence: recurrence, nextDue: nextDue, text: recurrenceSpawnText(nextText || "", nextDue) };
 }

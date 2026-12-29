@@ -6,6 +6,7 @@ import {
   parseMediaText,
   parseRecurrence,
   recurrenceLabel,
+  recurrenceSpawnForCompletion,
   recurrenceSpawnText,
   stripMediaTextBlock,
   withMediaText,
@@ -41,5 +42,43 @@ describe("board searchable media text (mirror)", () => {
     expect(withMediaText(text, "transcript", "")).toBe("Morning call");
     expect(hasMediaText({ text })).toBe(true);
     expect(hasMediaText({ text: "plain" })).toBe(false);
+  });
+});
+
+describe("board recurrence spawn on completion", () => {
+  it("spawns the next occurrence when an open recurring task is checked", () => {
+    const spawn = recurrenceSpawnForCompletion(
+      "\u2610 Bible study 📅 2026-12-29 every week",
+      "\u2611 Bible study 📅 2026-12-29 every week",
+      "2026-12-29",
+    );
+    expect(spawn?.nextDue).toBe("2027-01-05");
+    expect(spawn?.text).toBe("\u2610 Bible study 📅 2027-01-05 every week");
+    expect(spawn?.recurrence).toEqual({ kind: "interval", amount: 1, unit: "week" });
+  });
+
+  it("skips missed weekday occurrences when completing late", () => {
+    const spawn = recurrenceSpawnForCompletion(
+      "\u2610 Buy milk 📅 2026-12-25 every Mon/Wed/Fri",
+      "\u2611 Buy milk 📅 2026-12-25 every Mon/Wed/Fri",
+      "2026-12-28",
+    );
+    expect(spawn?.nextDue).toBe("2026-12-30");
+  });
+
+  it("does not spawn on reopen, no-op edits, or one-off tasks", () => {
+    expect(recurrenceSpawnForCompletion("\u2611 Gym weekly", "\u2610 Gym weekly", "2026-12-29")).toBeNull();
+    expect(recurrenceSpawnForCompletion("\u2610 Gym weekly", "\u2610 Gym weekly!", "2026-12-29")).toBeNull();
+    expect(recurrenceSpawnForCompletion("\u2611 Gym weekly", "\u2611 Gym weekly!", "2026-12-29")).toBeNull();
+    expect(recurrenceSpawnForCompletion("\u2610 One-off", "\u2611 One-off", "2026-12-29")).toBeNull();
+    expect(recurrenceSpawnForCompletion("plain note", "\u2611 Gym weekly", "2026-12-29")).toBeNull();
+  });
+
+  it("ignores recurrence words spoken only in a transcript", () => {
+    expect(recurrenceSpawnForCompletion(
+      "\u2610 Voice task\n\ntranscript:\nevery week I said",
+      "\u2611 Voice task\n\ntranscript:\nevery week I said",
+      "2026-12-29",
+    )).toBeNull();
   });
 });
