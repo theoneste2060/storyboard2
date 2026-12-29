@@ -4,6 +4,9 @@ import type { Database } from '@/integrations/supabase/types'
 
 export const MEDIA_BUCKET = 'storyboard-media'
 
+/** client_key of the server-side pages-store row (hidden from sticky lists/search). */
+export const PAGES_STORE_CLIENT_KEY = '__scylla_pages_store__'
+
 export type NoteRow = {
   id: number
   client_key: string
@@ -124,6 +127,7 @@ export async function fetchNotes(supabase: SupabaseClient<Database>, userId: str
     .select(NOTE_COLUMNS)
     .eq('user_id', userId)
     .eq('deleted', false)
+    .neq('client_key', PAGES_STORE_CLIENT_KEY)
     .order('id', { ascending: true })
   if (error) throw error
   return (data ?? []).map(row => serializeNote({
@@ -139,6 +143,7 @@ export async function fetchDeletedNotes(supabase: SupabaseClient<Database>, user
     .select(`${NOTE_COLUMNS}, deleted`)
     .eq('user_id', userId)
     .eq('deleted', true)
+    .neq('client_key', PAGES_STORE_CLIENT_KEY)
     .order('id', { ascending: false })
   if (error) throw error
   return (data ?? []).map(row => serializeNote({
@@ -164,6 +169,7 @@ export async function searchNotesForUser(supabase: SupabaseClient<Database>, use
     .select(`${NOTE_COLUMNS}, deleted`)
     .eq('user_id', userId)
     .eq('deleted', false)
+    .neq('client_key', PAGES_STORE_CLIENT_KEY)
     .ilike('text', pattern)
     .order('id', { ascending: false })
     .limit(100)

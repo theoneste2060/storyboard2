@@ -303,14 +303,67 @@ export function sanitizePagesState(value) {
 export function createPagesStore(storage, storageKey = PAGES_STORAGE_KEY) {
     let state = sanitizePagesState(null);
     let activeId = "";
+    let updatedAt = null;
+    let pushTimer = null;
+    function serialize() {
+        return JSON.stringify({ pages: state.pages, assignments: state.assignments, updatedAt: updatedAt });
+    }
+    function hasContent(value) {
+        const s = value || state;
+        return s.pages.length > 1 || Object.keys(s.assignments).length > 0;
+    }
+    function pushRemote() {
+        fetch("/api/pages-store", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ store: serialize() }) }).catch(function () { /* offline — next load re-pushes */ });
+    }
+    function schedulePush() {
+        if (pushTimer)
+            clearTimeout(pushTimer);
+        pushTimer = setTimeout(function () { pushTimer = null; pushRemote(); }, 600);
+    }
     try {
         const raw = storage && storage.getItem(storageKey);
-        if (raw)
-            state = sanitizePagesState(JSON.parse(raw));
+        if (raw) {
+            const parsed = JSON.parse(raw);
+            state = sanitizePagesState(parsed);
+            if (typeof parsed.updatedAt === "string")
+                updatedAt = parsed.updatedAt;
+        }
     } catch { /* storage unavailable — pages still work in-memory */ }
     function save() {
-        try { if (storage) storage.setItem(storageKey, JSON.stringify(state)); } catch { /* ignore */ }
+        updatedAt = new Date().toISOString();
+        try { if (storage) storage.setItem(storageKey, serialize()); } catch { /* ignore */ }
+        schedulePush();
     }
+    // Reconcile with the server copy (last-write-wins by updatedAt) so pages
+    // created on another device appear here, and vice versa.
+    fetch("/api/pages-store", { credentials: "include" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+            const raw = data && typeof data.store === "string" ? data.store : null;
+            if (!raw) {
+                if (hasContent())
+                    pushRemote();
+                return;
+            }
+            let remoteState = null;
+            let remoteUpdatedAt = null;
+            try {
+                const parsed = JSON.parse(raw);
+                remoteState = sanitizePagesState(parsed);
+                if (typeof parsed.updatedAt === "string")
+                    remoteUpdatedAt = parsed.updatedAt;
+            } catch { return; }
+            const remoteNewer = remoteUpdatedAt && (!updatedAt || remoteUpdatedAt > updatedAt) && (hasContent(remoteState) || !hasContent());
+            if (remoteNewer) {
+                state = remoteState;
+                updatedAt = remoteUpdatedAt;
+                try { if (storage) storage.setItem(storageKey, serialize()); } catch { /* ignore */ }
+                window.dispatchEvent(new Event("scylla:pages-synced"));
+            } else if (hasContent() && (!hasContent(remoteState) || (updatedAt && (!remoteUpdatedAt || updatedAt > remoteUpdatedAt)))) {
+                pushRemote();
+            }
+        })
+        .catch(function () { /* offline — local store still works */ });
     function hasPage(id) { return state.pages.some(function (pg) { return pg.id === id; }); }
     return {
         getState: function () { return state; },

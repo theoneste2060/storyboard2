@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
-import { fetchDeletedNotes, fetchNotes, normalizeNote, ownedMediaIds, searchNotesForUser, MEDIA_BUCKET } from './storyboard';
+import { fetchDeletedNotes, fetchNotes, normalizeNote, ownedMediaIds, searchNotesForUser, MEDIA_BUCKET, PAGES_STORE_CLIENT_KEY } from './storyboard';
 import { signupErrorMessage } from './signup-error';
 
 const BOARD_EMAIL = 'theonestedev@gmail.com';
@@ -105,6 +105,24 @@ export async function storyboardApi(request: Request): Promise<Response> {
       const term = (url.searchParams.get('q') ?? '').trim().slice(0, 200);
       if (!term) return json({ data: 1, notes: [] });
       return json({ data: 1, notes: await searchNotesForUser(supabase, user.id, term) });
+    }
+    if (url.pathname === '/api/pages-store') {
+      // Board pages (Main/Kilanja/... + per-sticky assignments) synced across
+      // devices as one JSON blob in a hidden notes row; last-write-wins is
+      // decided client-side by the embedded updatedAt timestamp.
+      if (request.method === 'POST') {
+        const raw = typeof body['store'] === 'string' ? body['store'] : ''
+        if (!raw || raw.length > 200000) return json({ error: 'Bad pages store' }, 400)
+        try { JSON.parse(raw) } catch { return json({ error: 'Bad pages store' }, 400) }
+        const row = normalizeNote({ client_key: PAGES_STORE_CLIENT_KEY, text: raw }, user.id, new Set<number>())
+        if (!row) return json({ error: 'Bad pages store' }, 400)
+        const { error } = await supabase.from('notes').upsert(row, { onConflict: 'user_id,client_key' })
+        if (error) throw error
+        return json({ data: 1, store: raw })
+      }
+      const { data, error } = await supabase.from('notes').select('text').eq('user_id', user.id).eq('client_key', PAGES_STORE_CLIENT_KEY).eq('deleted', false).maybeSingle()
+      if (error) throw error
+      return json({ data: 1, store: data && typeof data.text === 'string' ? data.text : null })
     }
     if (url.pathname === '/api/storyboard') {
       if (request.method === 'POST') {

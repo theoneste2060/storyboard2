@@ -26,6 +26,7 @@ const foundRow = {
 const query = {
   select: vi.fn(() => query),
   eq: vi.fn(() => query),
+  neq: vi.fn(() => query),
   ilike: vi.fn(() => query),
   order: vi.fn(() => query),
   limit: vi.fn(() => Promise.resolve({ data: [foundRow], error: null })),
@@ -60,6 +61,8 @@ it('returns owner-scoped live matches for a query', async () => {
   expect(body.notes[0]).toMatchObject({ client_key: 'hit-1', deleted: false });
   expect(query.eq).toHaveBeenCalledWith('user_id', 'owner');
   expect(query.eq).toHaveBeenCalledWith('deleted', false);
+  // The hidden pages-store row must never surface as a searchable sticky.
+  expect(query.neq).toHaveBeenCalledWith('client_key', '__scylla_pages_store__');
   expect(query.ilike).toHaveBeenCalledWith('text', '%invoice%');
 });
 

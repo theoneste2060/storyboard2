@@ -31,6 +31,12 @@ export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus
     let signature = null;
     const structureRefresh = onStructureChange || apply;
     pagesStore.setActiveId(initialPageId || "");
+    // Server copy adopted (cross-device sync) — refresh picker + board.
+    window.addEventListener("scylla:pages-synced", function () {
+        signature = null;
+        updatePageSelect();
+        structureRefresh();
+    });
 
     function updatePageSelect() {
         const sel = $("pageSelect");

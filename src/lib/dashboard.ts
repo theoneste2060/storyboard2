@@ -429,6 +429,40 @@ export function serializePagesStore(store: PagesStoreLike): string {
   return JSON.stringify({ pages: store.pages, assignments: store.assignments });
 }
 
+/** client_key of the server-side pages-store row (synced via /api/pages-store). */
+export const PAGES_STORE_CLIENT_KEY = "__scylla_pages_store__";
+
+export type PagesStoreSnapshot = { store: PagesStoreLike; updatedAt: string | null };
+
+/** Serialize with the sync timestamp embedded (legacy parsers ignore it). */
+export function serializePagesStoreWithMeta(store: PagesStoreLike, updatedAt: string | null): string {
+  return JSON.stringify({ pages: store.pages, assignments: store.assignments, updatedAt });
+}
+
+export function parsePagesStoreWithMeta(raw: string | null | undefined): PagesStoreSnapshot {
+  const store = parsePagesStore(raw);
+  let updatedAt: string | null = null;
+  try {
+    const value: unknown = JSON.parse(raw ?? "");
+    if (value && typeof value === "object" && "updatedAt" in value && typeof value.updatedAt === "string")
+      updatedAt = value.updatedAt;
+  } catch {
+    /* legacy or malformed — no timestamp */
+  }
+  return { store, updatedAt };
+}
+
+/** True when a store carries user content beyond the default Main page. */
+export function pagesStoreHasContent(store: PagesStoreLike): boolean {
+  return store.pages.length > 1 || Object.keys(store.assignments).length > 0;
+}
+
+/** Last-write-wins by ISO timestamp: adopt the remote copy only when newer. */
+export function shouldAdoptRemotePages(localUpdatedAt: string | null, remoteUpdatedAt: string | null): boolean {
+  if (!remoteUpdatedAt) return false;
+  return !localUpdatedAt || remoteUpdatedAt > localUpdatedAt;
+}
+
 export function appendPage(store: PagesStoreLike, page: BoardPage): PagesStoreLike {
   if (store.pages.some((pg) => pg.id === page.id))
     return store;

@@ -24,6 +24,7 @@ const deletedRow = {
 const query = {
   select: vi.fn(() => query),
   eq: vi.fn(() => query),
+  neq: vi.fn(() => query),
   order: vi.fn(() => Promise.resolve({ data: [deletedRow], error: null })),
 };
 
@@ -59,6 +60,7 @@ it('returns only the signed-in owner’s deleted notes, flagged deleted', async 
   // Soft-delete scope is enforced in the query itself, not just in the UI.
   expect(query.eq).toHaveBeenCalledWith('deleted', true);
   expect(query.eq).toHaveBeenCalledWith('user_id', 'owner');
+  expect(query.neq).toHaveBeenCalledWith('client_key', '__scylla_pages_store__');
 });
 
 it('rejects a different account session', async () => {

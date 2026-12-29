@@ -17,6 +17,10 @@ import {
   noteSnippet,
   noteTitle,
   pageNoteCounts,
+  pagesStoreHasContent,
+  parsePagesStoreWithMeta,
+  serializePagesStoreWithMeta,
+  shouldAdoptRemotePages,
   parseTaskDue,
   parseTaskNote,
   searchNotes,
@@ -229,5 +233,37 @@ describe("sidebar page counts", () => {
   it("starts every known page at zero", () => {
     const counts = pageNoteCounts([], store);
     expect(counts).toEqual({ main: 0, "pg-kilanja": 0 });
+  });
+});
+
+describe("board pages cross-device sync metadata", () => {
+  it("round-trips the embedded updatedAt timestamp", () => {
+    const store = { pages: [{ id: "main", name: "Main" }, { id: "kilanja", name: "Kilanja" }], assignments: { s1: "kilanja" } };
+    const raw = serializePagesStoreWithMeta(store, "2026-12-29T00:00:00.000Z");
+    const parsed = parsePagesStoreWithMeta(raw);
+    expect(parsed.updatedAt).toBe("2026-12-29T00:00:00.000Z");
+    expect(parsed.store).toEqual(store);
+  });
+
+  it("parses legacy stores without a timestamp", () => {
+    const parsed = parsePagesStoreWithMeta(JSON.stringify({ pages: [{ id: "main", name: "Main" }], assignments: {} }));
+    expect(parsed.updatedAt).toBeNull();
+    expect(parsed.store.pages).toHaveLength(1);
+    expect(parsePagesStoreWithMeta(null).store.pages).toHaveLength(1);
+    expect(parsePagesStoreWithMeta("not json").updatedAt).toBeNull();
+  });
+
+  it("detects user content beyond the default Main page", () => {
+    expect(pagesStoreHasContent({ pages: [{ id: "main", name: "Main" }], assignments: {} })).toBe(false);
+    expect(pagesStoreHasContent({ pages: [{ id: "main", name: "Main" }, { id: "kilanja", name: "Kilanja" }], assignments: {} })).toBe(true);
+    expect(pagesStoreHasContent({ pages: [{ id: "main", name: "Main" }], assignments: { s1: "kilanja" } })).toBe(true);
+  });
+
+  it("adopts the remote copy only when it is newer", () => {
+    expect(shouldAdoptRemotePages(null, "2026-01-01T00:00:00.000Z")).toBe(true);
+    expect(shouldAdoptRemotePages("2026-01-02T00:00:00.000Z", "2026-01-01T00:00:00.000Z")).toBe(false);
+    expect(shouldAdoptRemotePages("2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")).toBe(false);
+    expect(shouldAdoptRemotePages("2026-01-01T00:00:00.000Z", null)).toBe(false);
+    expect(shouldAdoptRemotePages(null, null)).toBe(false);
   });
 });

@@ -6,8 +6,10 @@ import {
   MAIN_DASHBOARD_PAGE_ID,
   newDashboardPageId,
   PAGE_STORE_KEY,
-  parsePagesStore,
-  serializePagesStore,
+  pagesStoreHasContent,
+  parsePagesStoreWithMeta,
+  serializePagesStoreWithMeta,
+  shouldAdoptRemotePages,
   withPageAssignment,
   type BoardPage,
   type PagesStoreLike,
@@ -16,7 +18,10 @@ import {
 /**
  * Board pages state for the dashboard, backed by the same localStorage store
  * the freeform board uses (pages + per-sticky assignments), so a page like
- * Kilanja filters Drive/YouTube/Messages/Contacts consistently.
+ * Kilanja filters Drive/YouTube/Messages/Contacts consistently. The store
+ * also syncs to the server (/api/pages-store, last-write-wins by an embedded
+ * updatedAt) so pages follow the user across devices; localStorage remains
+ * the instant/offline copy.
  */
 
 export function pageChipClass(active: boolean): string {
@@ -25,31 +30,117 @@ export function pageChipClass(active: boolean): string {
     : "inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50";
 }
 
+/** Raw pages-store JSON from the server (null when unavailable/empty). */
+async function fetchRemotePagesRaw(): Promise<string | null> {
+  try {
+    const response = await fetch("/api/pages-store", { credentials: "include" });
+    if (!response.ok) return null;
+    const data: unknown = await response.json();
+    if (data && typeof data === "object" && "store" in data && typeof data.store === "string") return data.store;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Fire-and-forget push; failures self-heal on next load (local stays newer). */
+function pushRemotePages(raw: string) {
+  void fetch("/api/pages-store", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ store: raw }),
+  }).catch(() => {
+    /* offline — the next load re-pushes because the local copy is newer */
+  });
+}
+
 export function useBoardPages(onActivePageChange: (pageId: string | null) => void) {
   // Start from the empty store so SSR and the first client render match
   // (no hydration mismatch); the real localStorage pages load in a mount effect.
   const [pagesState, setPagesState] = useState<PagesStoreLike>(emptyPagesStore);
   const pagesRef = useRef(pagesState);
   const activePageRef = useRef<string | null>(null);
-  useEffect(() => {
-    try {
-      const stored = parsePagesStore(window.localStorage.getItem(PAGE_STORE_KEY));
-      pagesRef.current = stored;
-      setPagesState(stored);
-    } catch {
-      // storage unavailable — keep the default Main-only store
-    }
-  }, []);
+  const updatedAtRef = useRef<string | null>(null);
+  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const persistPages = useCallback((next: PagesStoreLike) => {
-    pagesRef.current = next;
-    setPagesState(next);
+  const persistLocal = useCallback((store: PagesStoreLike, updatedAt: string | null) => {
     try {
-      window.localStorage.setItem(PAGE_STORE_KEY, serializePagesStore(next));
+      window.localStorage.setItem(PAGE_STORE_KEY, serializePagesStoreWithMeta(store, updatedAt));
     } catch {
       // storage unavailable — pages still filter this session
     }
   }, []);
+
+  const schedulePush = useCallback(() => {
+    if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+    pushTimerRef.current = setTimeout(() => {
+      pushTimerRef.current = null;
+      pushRemotePages(serializePagesStoreWithMeta(pagesRef.current, updatedAtRef.current));
+    }, 600);
+  }, []);
+
+  // Load local pages instantly, then reconcile with the server copy
+  // (last-write-wins by updatedAt) so pages follow across devices.
+  useEffect(() => {
+    let cancelled = false;
+    let local = emptyPagesStore();
+    let localUpdatedAt: string | null = null;
+    try {
+      const parsed = parsePagesStoreWithMeta(window.localStorage.getItem(PAGE_STORE_KEY));
+      local = parsed.store;
+      localUpdatedAt = parsed.updatedAt;
+      pagesRef.current = local;
+      updatedAtRef.current = localUpdatedAt;
+      setPagesState(local);
+    } catch {
+      // storage unavailable — keep the default Main-only store
+    }
+    void (async () => {
+      const remoteRaw = await fetchRemotePagesRaw();
+      if (cancelled) return;
+      const remote = remoteRaw ? parsePagesStoreWithMeta(remoteRaw) : null;
+      const localHasContent = pagesStoreHasContent(local);
+      if (remote && pagesStoreHasContent(remote.store) && shouldAdoptRemotePages(localUpdatedAt, remote.updatedAt)) {
+        pagesRef.current = remote.store;
+        updatedAtRef.current = remote.updatedAt;
+        setPagesState(remote.store);
+        persistLocal(remote.store, remote.updatedAt);
+        return;
+      }
+      const localNewer =
+        localHasContent &&
+        (!remote || !pagesStoreHasContent(remote.store) || shouldAdoptRemotePages(remote.updatedAt, localUpdatedAt));
+      if (localNewer) {
+        const stamp = localUpdatedAt ?? new Date().toISOString();
+        updatedAtRef.current = stamp;
+        persistLocal(local, stamp);
+        pushRemotePages(serializePagesStoreWithMeta(local, stamp));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [persistLocal]);
+
+  useEffect(
+    () => () => {
+      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
+    },
+    [],
+  );
+
+  const persistPages = useCallback(
+    (next: PagesStoreLike) => {
+      const updatedAt = new Date().toISOString();
+      updatedAtRef.current = updatedAt;
+      pagesRef.current = next;
+      setPagesState(next);
+      persistLocal(next, updatedAt);
+      schedulePush();
+    },
+    [persistLocal, schedulePush],
+  );
 
   const selectPage = useCallback((pageId: string | null) => {
     activePageRef.current = pageId;

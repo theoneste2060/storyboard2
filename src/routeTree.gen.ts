@@ -14,6 +14,7 @@ import { Route as BoardRouteImport } from './routes/board'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiMeRouteImport } from './routes/api/me'
+import { Route as ApiPagesStoreRouteImport } from './routes/api/pages-store'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiStoryboardRouteImport } from './routes/api/storyboard'
 import { Route as ApiTrashRouteImport } from './routes/api/trash'
@@ -49,6 +50,11 @@ const ResetPasswordRoute = ResetPasswordRouteImport.update({
 const ApiMeRoute = ApiMeRouteImport.update({
   id: '/api/me',
   path: '/api/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPagesStoreRoute = ApiPagesStoreRouteImport.update({
+  id: '/api/pages-store',
+  path: '/api/pages-store',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSearchRoute = ApiSearchRouteImport.update({
@@ -113,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof DashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/pages-store': typeof ApiPagesStoreRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/trash': typeof ApiTrashRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof DashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/pages-store': typeof ApiPagesStoreRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/trash': typeof ApiTrashRoute
@@ -150,6 +158,7 @@ export interface FileRoutesById {
   '/dashboard': typeof DashboardRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/pages-store': typeof ApiPagesStoreRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/trash': typeof ApiTrashRoute
@@ -170,6 +179,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/reset-password'
     | '/api/me'
+    | '/api/pages-store'
     | '/api/search'
     | '/api/storyboard'
     | '/api/trash'
@@ -188,6 +198,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/reset-password'
     | '/api/me'
+    | '/api/pages-store'
     | '/api/search'
     | '/api/storyboard'
     | '/api/trash'
@@ -206,6 +217,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/reset-password'
     | '/api/me'
+    | '/api/pages-store'
     | '/api/search'
     | '/api/storyboard'
     | '/api/trash'
@@ -225,6 +237,7 @@ export interface RootRouteChildren {
   DashboardRoute: typeof DashboardRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiMeRoute: typeof ApiMeRoute
+  ApiPagesStoreRoute: typeof ApiPagesStoreRoute
   ApiSearchRoute: typeof ApiSearchRoute
   ApiStoryboardRoute: typeof ApiStoryboardRoute
   ApiTrashRoute: typeof ApiTrashRoute
@@ -273,6 +286,13 @@ declare module '@tanstack/react-router' {
       path: '/api/me'
       fullPath: '/api/me'
       preLoaderRoute: typeof ApiMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/pages-store': {
+      id: '/api/pages-store'
+      path: '/api/pages-store'
+      fullPath: '/api/pages-store'
+      preLoaderRoute: typeof ApiPagesStoreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/search': {
@@ -361,6 +381,7 @@ const rootRouteChildren: RootRouteChildren = {
   DashboardRoute: DashboardRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiMeRoute: ApiMeRoute,
+  ApiPagesStoreRoute: ApiPagesStoreRoute,
   ApiSearchRoute: ApiSearchRoute,
   ApiStoryboardRoute: ApiStoryboardRoute,
   ApiTrashRoute: ApiTrashRoute,
