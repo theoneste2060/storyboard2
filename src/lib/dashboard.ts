@@ -41,6 +41,7 @@ export type BoardNoteLike = {
   x?: number | null;
   y?: number | null;
   w?: number | null;
+  align?: "left" | "center" | "right" | null; valign?: "top" | "middle" | "bottom" | "left" | "right" | null;
   /** Explicit title / optimistic-concurrency version / proper tags (SQLite
    * fallback provides them; absent in Supabase mode until Phase 1 schema). */
   title?: string;
@@ -272,8 +273,8 @@ export function noteToPayload(note: BoardNoteLike, clientKey: string) {
     x: note.x ?? 60,
     y: note.y ?? 70,
     w: note.w ?? 232,
-    align: "left",
-    valign: "top",
+    align: note.align === "center" || note.align === "right" ? note.align : "left",
+    valign: note.valign === "middle" || note.valign === "bottom" || note.valign === "left" || note.valign === "right" ? note.valign : "top",
     color: note.color ?? "#fff3a6",
     text: note.text ?? "",
     date: note.date ?? localDateString(),
@@ -300,9 +301,7 @@ export function isSortMode(value: string): value is SortMode {
   return value === "newest" || value === "oldest" || value === "title";
 }
 
-export function noteHasImage(note: BoardNoteLike): boolean {
-  return !!(note.image_url || note.image_media_id);
-}
+export function noteHasImage(note: BoardNoteLike): boolean { return !!(note.image_url || note.image_media_id); }
 
 export function noteHasDrawing(note: BoardNoteLike): boolean {
   return !!(note.drawing_url || note.drawing_media_id);

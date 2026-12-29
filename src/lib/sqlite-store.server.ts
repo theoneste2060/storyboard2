@@ -7,7 +7,7 @@
 // node:sqlite / node:fs are loaded with dynamic imports so the Cloudflare
 // build (where this path is dormant) never tries to bundle them.
 import type { DatabaseSync } from 'node:sqlite';
-import { escapeLikePattern, type NoteRow } from './storyboard';
+import { escapeLikePattern, normalizeNoteValign, type NoteRow } from './storyboard';
 
 export type SqliteUser = {
   id: string;
@@ -217,7 +217,7 @@ function rowToNote(row: Row): NoteRow {
     y: toNum(row['y']),
     w: toNum(row['w']),
     align: row['align'] === 'center' || row['align'] === 'right' ? row['align'] : 'left',
-    valign: row['valign'] === 'middle' || row['valign'] === 'bottom' ? row['valign'] : 'top',
+    valign: normalizeNoteValign(row['valign']),
     color: toStr(row['color']) || '#fff3a6',
     text: toStr(row['text']),
     date: toNullableStr(row['date']),

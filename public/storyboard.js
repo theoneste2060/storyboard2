@@ -1,4 +1,5 @@
-import { creationDate, duplicateFields, textPosition, setTextPosition, removeAttachment } from './storyboard-note-state.js';
+import { creationDate, duplicateFields, textAlign, textPosition, removeAttachment } from './storyboard-note-state.js';
+import { autoSizeTextarea, createNoteLayoutTools, iconButton } from './storyboard-note-ui.js';
 import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes } from './storyboard-sync-state.js';
 import { initializeZoom } from './storyboard-zoom.js';
 import { initializeBoardChrome, toggleArchivedText, toggleTaskText } from './storyboard-chrome.js';
@@ -114,7 +115,7 @@ function fetchOpts(body) {
 const board = $("boardInner");
 const selection = initializeSelection(board);
 const boardScale = initializeZoom(board, $("boardWrap"));
-const { pickImageFor, openLightbox, openDrawing, toggleVoice } = initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale });
+const { pickImageFor, cropImageFor, openLightbox, openDrawing, toggleVoice } = initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale, getNote: (key) => notes.find((note) => note.client_key === key) });
 function noteImgSrc(n) { return n.image_data || n.image_url || ""; }
 const boardChrome = initializeBoardChrome({ $, getNotes: () => notes, board, boardWrap: $("boardWrap"), noteImgSrc, boardScale, setStatus, onImportBackup: (list) => { notes = list; deleted = []; render(); scheduleSync(); }, restoreNote: (n) => { notes.push(n); render(); scheduleSync(); }, restoreNoteText: (key, text) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return false; n.text = text; render(); scheduleSync(); setTimeout(function () { const ta = document.querySelector('.note[data-key="' + key + '"] textarea'); if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch { /* ignore */ } } }, 0); return true; }, addTemplateNote: (tpl) => addNote(tpl), toggleTaskByKey: (key) => { const n = notes.find(function (x) { return x.client_key === key; }); if (!n || n.locked) return; const prevText = n.text || ""; n.text = toggleTaskText(prevText); render(); scheduleSync(); maybeSpawnRecurrenceOnBoard(n, prevText, n.text); }, onPagesChanged: () => render() });
 const maybeSpawnRecurrenceOnBoard = createRecurrenceSpawner({ getNotes: () => notes, pushNote: (c) => notes.push(c), assignNotePage: (k, pg) => boardChrome.assignNotePage(k, pg), getNotePageId: (k) => boardChrome.getNotePageId(k), render: render, scheduleSync: scheduleSync, setStatus: setStatus, creationDate: creationDate, uid: uid });
@@ -123,6 +124,7 @@ function audioSrc(n) { return n.audio_data || n.audio_url || ""; }
 function render() {
     board.querySelectorAll(".note").forEach(function (el) { el.remove(); });
     notes.forEach(function (n) { board.appendChild(noteEl(n)); });
+    board.querySelectorAll('.note textarea').forEach(autoSizeTextarea);
     selection.restore();
     boardChrome.apply();
     saveLocal();
@@ -140,30 +142,12 @@ function noteEl(n) {
         el.classList.add("locked");
     const head = document.createElement("div");
     head.className = "note-head";
-    head.innerHTML = '<span class="grip">⠿ drag</span>';
-    const colorBtn = document.createElement("button");
-    colorBtn.className = "iconbtn";
-    colorBtn.title = "Change colour";
-    colorBtn.setAttribute("aria-label", colorBtn.title);
-    colorBtn.textContent = "🎨";
-    colorBtn.addEventListener("click", function (ev) { ev.stopPropagation(); cycleColor(n); });
-    const delBtn = document.createElement("button");
-    delBtn.className = "iconbtn"; delBtn.title = "Delete sticky";
-    delBtn.setAttribute("aria-label", delBtn.title); delBtn.textContent = "✕";
-    delBtn.addEventListener("click", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); deleteNote(n); });
-    const lockBtn = document.createElement("button");
-    lockBtn.className = "iconbtn"; lockBtn.title = n.locked ? "Unlock sticky" : "Lock sticky (prevents accidental edit/delete)";
-    lockBtn.setAttribute("aria-label", lockBtn.title); lockBtn.textContent = n.locked ? "🔒" : "🔓";
-    lockBtn.addEventListener("click", function (ev) { ev.stopPropagation(); toggleLock(n); });
-    const dupBtn = document.createElement("button");
-    dupBtn.className = "iconbtn"; dupBtn.title = "Duplicate sticky";
-    dupBtn.setAttribute("aria-label", dupBtn.title); dupBtn.textContent = "⧉";
-    dupBtn.addEventListener("click", function (ev) { ev.stopPropagation(); duplicateNote(n); });
-    const archBtn = document.createElement("button");
-    archBtn.className = "iconbtn"; archBtn.title = "Archive sticky (hide everywhere; restore from dashboard \u2192 Archived)";
-    archBtn.setAttribute("aria-label", archBtn.title);
-    archBtn.textContent = "🗄";
-    archBtn.addEventListener("click", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); n.text = toggleArchivedText(n.text || ""); render(); scheduleSync(); setStatus("\u25cf Sticky archived \u2014 find it in the dashboard under Library \u2192 Archived"); });
+    head.innerHTML = '<span class="grip" aria-hidden="true">⠿</span>';
+    const colorBtn = iconButton("color", "Change colour", function (ev) { ev.stopPropagation(); cycleColor(n); });
+    const delBtn = iconButton("trash", "Delete sticky", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); deleteNote(n); });
+    const lockBtn = iconButton(n.locked ? "lock" : "unlock", n.locked ? "Unlock sticky" : "Lock sticky (prevents accidental edit/delete)", function (ev) { ev.stopPropagation(); toggleLock(n); });
+    const dupBtn = iconButton("duplicate", "Duplicate sticky", function (ev) { ev.stopPropagation(); duplicateNote(n); });
+    const archBtn = iconButton("archive", "Archive sticky (hide everywhere; restore from dashboard → Archived)", function (ev) { ev.stopPropagation(); if (boardChrome && boardChrome.trackChanges) boardChrome.trackChanges(); n.text = toggleArchivedText(n.text || ""); render(); scheduleSync(); setStatus("● Sticky archived — find it in the dashboard under Library → Archived"); });
     head.appendChild(colorBtn);
     head.appendChild(lockBtn);
     head.appendChild(dupBtn);
@@ -175,20 +159,22 @@ function noteEl(n) {
     ta.placeholder = "Write on this sticky…";
     ta.value = n.text || "";
     ta.dataset.noteKey = n.client_key;
+    ta.setAttribute("aria-label", "Sticky text");
     if (n.locked)
         ta.readOnly = true;
-    ta.style.textAlign = "left";
+    ta.style.textAlign = textAlign(n);
     ta.addEventListener("input", function () {
         if (n.locked)
             return;
         const prevText = n.text || "";
         n.text = ta.value;
+        autoSizeTextarea(ta);
         saveLocal();
         scheduleSync();
         maybeSpawnRecurrenceOnBoard(n, prevText, n.text);
     });
     const body = document.createElement("div");
-    body.className = "note-body position-" + textPosition(n);
+    body.className = "note-body position-" + textPosition(n) + " text-" + textAlign(n);
     const attachments = document.createElement("div");
     attachments.className = "note-attachments";
     body.appendChild(ta);
@@ -204,6 +190,7 @@ function noteEl(n) {
         im.title = "Click to enlarge";
         im.addEventListener("click", function () { openLightbox(isrc); });
         pv.appendChild(im);
+        pv.appendChild(iconButton("crop", "Crop image", function (ev) { ev.stopPropagation(); cropImageFor(n, "image"); }, { className: "preview-crop iconbtn" }));
         addRemoval(pv, n, "image", "Remove image");
         attachments.appendChild(pv);
     }
@@ -217,6 +204,7 @@ function noteEl(n) {
         im2.title = "Click to enlarge";
         im2.addEventListener("click", function () { openLightbox(dsrc); });
         pv2.appendChild(im2);
+        pv2.appendChild(iconButton("crop", "Crop drawing", function (ev) { ev.stopPropagation(); cropImageFor(n, "drawing"); }, { className: "preview-crop iconbtn" }));
         addRemoval(pv2, n, "drawing", "Remove drawing");
         attachments.appendChild(pv2);
     }
@@ -237,43 +225,16 @@ function noteEl(n) {
     el.appendChild(drow);
     const foot = document.createElement("div");
     foot.className = "note-foot";
-    foot.innerHTML =
-        '<button data-a="image">🖼️ Image</button>' +
-            '<button data-a="draw">✏️ Draw</button>' +
-            '<button data-a="voice">🎙️ Voice</button>' ;
-    if (isrc || dsrc) {
-        const choices = document.createElement("div");
-        choices.className = "note-tools";
-        choices.setAttribute("role", "group");
-        choices.setAttribute("aria-label", "Text position");
-        const label = document.createElement("span");
-        label.textContent = "Text position";
-        choices.appendChild(label);
-        for (const [position, title] of [["left", "Left of image"], ["right", "Right of image"], ["above", "Above image"], ["below", "Below image"]]) {
-            const button = document.createElement("button");
-            button.type = "button";
-            button.textContent = title;
-            button.setAttribute("aria-pressed", String(textPosition(n) === position));
-            button.disabled = !!n.locked;
-            button.addEventListener("click", function () {
-                if (setTextPosition(n, position)) { render(); scheduleSync(); }
-            });
-            choices.appendChild(button);
-        }
-        foot.appendChild(choices);
-    }
+    const imageBtn = iconButton("image", "Add or replace image", function () { pickImageFor(n); });
+    imageBtn.dataset.a = "image";
+    const drawBtn = iconButton("draw", "Draw on sticky", function () { openDrawing(n); });
+    drawBtn.dataset.a = "draw";
+    const voiceBtn = iconButton("voice", "Record voice note", function () { toggleVoice(n, voiceBtn); });
+    voiceBtn.dataset.a = "voice";
+    foot.append(imageBtn, drawBtn, voiceBtn);
+    foot.appendChild(createNoteLayoutTools(n, function () { render(); scheduleSync(); }, { withImage: Boolean(isrc || dsrc) }));
     if (boardChrome && boardChrome.getPagesState)
         foot.appendChild(createNotePageSelect(n, boardChrome.getPagesState(), function (pageId) { boardChrome.assignNotePage(n.client_key, pageId); }));
-    foot.querySelectorAll("button[data-a]").forEach(function (b) {
-        b.addEventListener("click", function () {
-            if (b.dataset.a === "image")
-                pickImageFor(n);
-            else if (b.dataset.a === "draw")
-                openDrawing(n);
-            else
-                toggleVoice(n, b);
-        });
-    });
     if (n.locked)
         foot.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
     el.appendChild(foot);
@@ -306,14 +267,10 @@ function deleteNote(n) {
     scheduleSync();
 }
 function addRemoval(preview, note, kind, label) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "remove-attachment";
-    button.textContent = label;
-    button.disabled = !!note.locked;
-    button.addEventListener("click", function () {
+    const button = iconButton("close", label, function (ev) {
+        ev.stopPropagation();
         if (removeAttachment(note, kind)) { render(); scheduleSync(); }
-    });
+    }, { className: "remove-attachment iconbtn", disabled: !!note.locked });
     preview.appendChild(button);
 }
 function toggleLock(n) { n.locked = !n.locked; render(); scheduleSync(); setStatus(n.locked ? "🔒 Sticky locked" : "🔓 Sticky unlocked"); }
@@ -330,7 +287,7 @@ function makeResizable(el, handle, n) {
         ev.preventDefault();
         ev.stopPropagation();
         const startX = ev.clientX, startW = n.w || 232;
-        function mv(e2) { n.w = Math.max(160, Math.min(560, Math.round(startW + (e2.clientX - startX) / boardScale()))); el.style.width = n.w + "px"; }
+        function mv(e2) { n.w = Math.max(160, Math.min(560, Math.round(startW + (e2.clientX - startX) / boardScale()))); el.style.width = n.w + "px"; autoSizeTextarea(el.querySelector("textarea")); }
         function up() { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", up); saveLocal(); scheduleSync(); }
         document.addEventListener("pointermove", mv);
         document.addEventListener("pointerup", up);
@@ -338,7 +295,7 @@ function makeResizable(el, handle, n) {
 }
 function addNote(extra) {
     const x = 60 + ((notes.length * 36) % 900), y = 70 + ((notes.length * 44) % 520);
-    const n = Object.assign({ client_key: uid(), x: x, y: y, color: PALETTE[notes.length % PALETTE.length], text: "", w: 232, align: "center", valign: "top", date: creationDate(), date_show: true, locked: false,
+    const n = Object.assign({ client_key: uid(), x: x, y: y, color: PALETTE[notes.length % PALETTE.length], text: "", w: 232, align: "left", valign: "top", date: creationDate(), date_show: true, locked: false,
         image_media_id: null, drawing_media_id: null, audio_media_id: null, image_url: null, drawing_url: null, audio_url: null,
         image_data: null, drawing_data: null, audio_data: null, audio_mime: null, z: notes.length + 2, title: "", version: 0, tags: [] }, extra || {});
     if (extra && extra.x != null) { n.x = extra.x; n.y = extra.y; }

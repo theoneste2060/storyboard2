@@ -1,8 +1,39 @@
+import { initializeCropper } from "./storyboard-crop.js";
+import { icon } from "./storyboard-note-ui.js";
+
 function readFileAsData(f, cb) { const r = new FileReader(); r.addEventListener("load", function () { cb(r.result); }); r.readAsDataURL(f); }
-export function initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale }) {
+function voiceTip(btn, label) {
+    btn.dataset.tip = label;
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+}
+export function initializeMedia({ $, board, setStatus, addNote, render, scheduleSync, boardScale, getNote }) {
 const PEN_COLORS = ["#202124", "#1a73e8", "#d93025", "#137333", "#e8710a", "#9334e6"];
+const cropper = initializeCropper({ $ });
+function currentNote(target) {
+    if (!target || target === "__new__") return target;
+    return getNote ? getNote(target.client_key) : target;
+}
 /* ---------- images ---------- */
 let pendingImageNote = null;
+function stageImage(data, target, extra) {
+    cropper.openCrop(data, function (cropped) {
+        if (target === "__new__") {
+            addNote(Object.assign({}, extra || {}, { image_data: cropped }));
+        }
+        else {
+            const note = currentNote(target);
+            if (note && !note.locked) {
+                note.image_data = cropped;
+                note.image_media_id = null;
+                note.image_url = null;
+                render();
+                scheduleSync();
+                setStatus("● Image cropped and saved on this sticky");
+            }
+        }
+    });
+}
 function pickImageFor(n) { if (n.locked) {
     setStatus("🔒 Sticky is locked — unlock it to edit", true);
     return;
@@ -10,22 +41,12 @@ function pickImageFor(n) { if (n.locked) {
 $("addImgBtn").addEventListener("click", function () { pendingImageNote = "__new__"; $("fileInput").click(); });
 $("fileInput").addEventListener("change", function () {
     const f = this.files && this.files[0];
+    const target = pendingImageNote;
     this.value = "";
-    if (!f)
+    pendingImageNote = null;
+    if (!f || !target)
         return;
-    readFileAsData(f, function (data) {
-        if (pendingImageNote === "__new__") {
-            addNote({ image_data: data });
-        }
-        else if (pendingImageNote) {
-            pendingImageNote.image_data = data;
-            pendingImageNote.image_media_id = null;
-            pendingImageNote.image_url = null;
-            render();
-            scheduleSync();
-        }
-        pendingImageNote = null;
-    });
+    readFileAsData(f, function (data) { stageImage(data, target); });
 });
 $("boardInner").addEventListener("dragover", function (e) { e.preventDefault(); });
 $("boardInner").addEventListener("drop", function (e) {
@@ -35,20 +56,45 @@ $("boardInner").addEventListener("drop", function (e) {
         return;
     const r = board.getBoundingClientRect();
     const x = Math.round((e.clientX - r.left) / boardScale()), y = Math.round((e.clientY - r.top) / boardScale());
-    readFileAsData(f, function (data) { addNote({ image_data: data, x: x, y: y }); });
+    readFileAsData(f, function (data) { stageImage(data, "__new__", { x: x, y: y }); });
 });
 document.addEventListener("paste", function (e) {
     const items = (e.clipboardData || {}).items || [];
     for (let i = 0; i < items.length; i++) {
         if (items[i].type.indexOf("image") === 0) {
             (function (it) { if (it.getAsFile())
-                readFileAsData(it.getAsFile(), function (d) { addNote({ image_data: d }); }); })(items[i]);
+                readFileAsData(it.getAsFile(), function (d) { stageImage(d, "__new__"); }); })(items[i]);
             break;
         }
     }
 });
+function cropImageFor(n, kind) {
+    const field = kind === "drawing" ? "drawing" : "image";
+    if (n.locked) {
+        setStatus("🔒 Sticky is locked — unlock it to edit", true);
+        return;
+    }
+    const src = field === "drawing" ? (n.drawing_data || n.drawing_url) : (n.image_data || n.image_url);
+    if (!src)
+        return;
+    cropper.openCrop(src, function (cropped) {
+        const note = currentNote(n);
+        if (!note || note.locked) return;
+        note[field + "_data"] = cropped;
+        note[field + "_media_id"] = null;
+        note[field + "_url"] = null;
+        render();
+        scheduleSync();
+        setStatus("● Image cropped and saved on this sticky");
+    });
+}
 function openLightbox(src) { $("lightboxImg").src = src; $("lightbox").classList.add("open"); }
-$("lightbox").addEventListener("click", function () { $("lightbox").classList.remove("open"); });
+function closeLightbox() { $("lightbox").classList.remove("open"); }
+$("lightbox").addEventListener("click", function (event) {
+    if (event.target === this || event.target.id === "lightboxCloseBtn") closeLightbox();
+});
+$("lightboxCloseBtn").addEventListener("click", closeLightbox);
+document.addEventListener("keydown", function (event) { if (event.key === "Escape") closeLightbox(); });
 /* ---------- drawing ---------- */
 let drawNote = null, penColor = PEN_COLORS[0], erasing = false, drawing = false, lastPt = null;
 const dctx = $("drawCanvas").getContext("2d");
@@ -136,9 +182,13 @@ function toggleVoice(n, btn) {
         recChunks = [];
         voiceNote = n;
         const t0 = Date.now();
-        btn.textContent = "⏹ Stop (0:00)";
+        btn.innerHTML = icon("stop");
+        voiceTip(btn, "Stop voice recording");
         btn.classList.add("rec");
-        recTimer = setInterval(function () { const s = Math.floor((Date.now() - t0) / 1000); btn.textContent = "⏹ Stop (" + Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2) + ")"; }, 250);
+        recTimer = setInterval(function () {
+            const s = Math.floor((Date.now() - t0) / 1000);
+            voiceTip(btn, "Stop voice · " + Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2));
+        }, 250);
         recorder.ondataavailable = function (e) { if (e.data && e.data.size)
             recChunks.push(e.data); };
         recorder.onstop = function () {
@@ -158,5 +208,5 @@ function toggleVoice(n, btn) {
 function stopVoice() { if (recorder && recorder.state !== "inactive")
     recorder.stop(); }
 
-return { pickImageFor, openLightbox, openDrawing, toggleVoice };
+return { pickImageFor, cropImageFor, openLightbox, openDrawing, toggleVoice };
 }

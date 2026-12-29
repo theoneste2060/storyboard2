@@ -33,6 +33,7 @@ import {
   localDateString,
   noteSnippet,
   noteTitle,
+  noteToPayload,
   pageNoteCounts,
   pagesStoreHasContent,
   parsePagesStoreWithMeta,
@@ -602,5 +603,10 @@ describe("board page folders", () => {
     expect(cleared.pages.find((pg) => pg.id === "p1")?.folder).toBeUndefined();
     expect(withPageFolder(store, "main", "Trips")).toBe(store);
     expect(withPageFolder(store, "missing", "Trips")).toBe(store);
+  });
+
+  it("preserves sticky text and image layout through dashboard note payloads", () => {
+    const payload = noteToPayload({ client_key: "n1", align: "center", valign: "right" }, "n2");
+    expect(payload).toMatchObject({ client_key: "n2", align: "center", valign: "right" });
   });
 });

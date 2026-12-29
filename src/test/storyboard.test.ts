@@ -16,4 +16,9 @@ describe('Imported storyboard rules', () => {
   it('rejects an impossible calendar date', () => {
     expect(normalizeNote({ client_key: 'test', date: '2026-02-30' }, 'owner', new Set())?.date).toBeNull();
   });
+  it('round-trips side-by-side placement without changing text alignment', () => {
+    const note = normalizeNote({ client_key: 'test', align: 'center', valign: 'right' }, 'owner', new Set());
+    expect(note?.align).toBe('center');
+    expect(note?.valign).toBe('right');
+  });
 });

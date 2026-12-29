@@ -7,6 +7,12 @@ export const MEDIA_BUCKET = 'storyboard-media'
 /** client_key of the server-side pages-store row (hidden from sticky lists/search). */
 export const PAGES_STORE_CLIENT_KEY = '__scylla_pages_store__'
 
+export type NoteValign = 'top' | 'middle' | 'bottom' | 'left' | 'right'
+
+export function normalizeNoteValign(value: unknown): NoteValign {
+  return value === 'middle' || value === 'bottom' || value === 'left' || value === 'right' ? value : 'top'
+}
+
 export type NoteRow = {
   id: number
   client_key: string
@@ -14,7 +20,7 @@ export type NoteRow = {
   y: number
   w: number
   align: 'left' | 'center' | 'right'
-  valign: 'top' | 'middle' | 'bottom'
+  valign: NoteValign
   color: string
   text: string
   date: string | null
@@ -92,7 +98,7 @@ export function normalizeNote(input: unknown, userId: string, ownedMedia: Set<nu
   if (!clientKey) return null
 
   const align = raw['align'] === 'center' || raw['align'] === 'right' ? raw['align'] : 'left'
-  const valign = raw['valign'] === 'middle' || raw['valign'] === 'bottom' ? raw['valign'] : 'top'
+  const valign = normalizeNoteValign(raw['valign'])
   const date = typeof raw['date'] === 'string' && isIsoDate(raw['date']) ? raw['date'] : null
   const color =
     typeof raw['color'] === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(raw['color']) ? raw['color'] : '#fff3a6'
@@ -142,7 +148,7 @@ export async function fetchNotes(supabase: SupabaseClient<Database>, userId: str
   return (data ?? []).map(row => serializeNote({
     ...row,
     align: row.align === 'center' || row.align === 'right' ? row.align : 'left',
-    valign: row.valign === 'middle' || row.valign === 'bottom' ? row.valign : 'top',
+    valign: normalizeNoteValign(row.valign),
   }))
 }
 
@@ -158,7 +164,7 @@ export async function fetchDeletedNotes(supabase: SupabaseClient<Database>, user
   return (data ?? []).map(row => serializeNote({
     ...row,
     align: row.align === 'center' || row.align === 'right' ? row.align : 'left',
-    valign: row.valign === 'middle' || row.valign === 'bottom' ? row.valign : 'top',
+    valign: normalizeNoteValign(row.valign),
   }))
 }
 
@@ -186,6 +192,6 @@ export async function searchNotesForUser(supabase: SupabaseClient<Database>, use
   return (data ?? []).map(row => serializeNote({
     ...row,
     align: row.align === 'center' || row.align === 'right' ? row.align : 'left',
-    valign: row.valign === 'middle' || row.valign === 'bottom' ? row.valign : 'top',
+    valign: normalizeNoteValign(row.valign),
   }))
 }

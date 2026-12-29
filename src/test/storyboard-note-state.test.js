@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creationDate, duplicateFields, removeAttachment, setTextPosition, textPosition } from '../../public/storyboard-note-state.js';
+import { creationDate, duplicateFields, removeAttachment, setTextAlign, setTextPosition, textAlign, textPosition } from '../../public/storyboard-note-state.js';
 
 describe('Note controls', () => {
     it('defaults to the local creation day', () => {
@@ -31,6 +31,31 @@ describe('Note controls', () => {
         expect(textPosition(note)).toBe('left');
         expect(removeAttachment(note, 'image')).toBe(false);
         expect(note.image_media_id).toBe(12);
+    });
+});
+
+describe('Text alignment and image layout', () => {
+    it('keeps horizontal text alignment independent from side-by-side placement', () => {
+        const note = { align: 'left', valign: 'top' };
+        expect(setTextAlign(note, 'center')).toBe(true);
+        expect(setTextPosition(note, 'right')).toBe(true);
+        expect(textAlign(note)).toBe('center');
+        expect(textPosition(note)).toBe('right');
+        expect(note).toMatchObject({ align: 'center', valign: 'right' });
+    });
+    it('migrates a legacy side-by-side record without losing its position', () => {
+        const note = { align: 'left', valign: 'middle' };
+        expect(textAlign(note)).toBe('left');
+        expect(setTextAlign(note, 'right')).toBe(true);
+        expect(note).toMatchObject({ align: 'right', valign: 'left' });
+        expect(textPosition(note)).toBe('left');
+        expect(textAlign({ align: 'right', valign: 'middle' })).toBe('left');
+    });
+    it('does not change alignment or placement on a locked sticky', () => {
+        const note = { locked: true, align: 'left', valign: 'top' };
+        expect(setTextAlign(note, 'right')).toBe(false);
+        expect(setTextPosition(note, 'below')).toBe(false);
+        expect(note).toMatchObject({ align: 'left', valign: 'top' });
     });
 });
 
