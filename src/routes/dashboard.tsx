@@ -7,6 +7,7 @@ import { ComposeCard, ReadingView, StickyRow } from "@/components/dashboard/stic
 import { FilesView, MessagesView, PagesChipsRow, WatchView } from "@/components/dashboard/google-app-views";
 import { ContactsView } from "@/components/dashboard/contacts-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
+import { TodayBrief } from "@/components/dashboard/today-brief";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
 import {
   deleteStickyKeys,
@@ -20,6 +21,7 @@ import {
   type DashboardCreateDeps,
   promptNewPageName,
   readInitialUrlParams,
+  spawnNextOccurrence,
   submitComposeSticky,
 } from "@/lib/dashboard-create";
 import { cn } from "@/lib/utils";
@@ -95,8 +97,7 @@ function Dashboard() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [appView, setAppView] = useState<DashboardAppView | null>(null);
   const [activePageId, setActivePageId] = useState<string | null>(null);
-  useEffect(() => {
-    const initial = readInitialUrlParams();
+  useEffect(() => { const initial = readInitialUrlParams();
     if (initial.tab === "images") setTab("images");
     if (initial.filter && isMediaFilter(initial.filter)) setMediaFilter(initial.filter);
     setAppView(initial.appView);
@@ -104,14 +105,14 @@ function Dashboard() {
     if (initial.sharedText) { setComposeText(initial.sharedText); setComposeOpen(true); }
   }, []);
   const handleActivePageChange = useCallback((pageId: string | null) => {
-    setActivePageId(pageId);
-    setPage(0);
+    setActivePageId(pageId); setPage(0);
   }, []);
   const {
     pagesState,
     selectPage: selectBoardPage,
     syncActivePage,
     assignCreated,
+    assignToPage,
     createFolder: createBoardFolder,
   } = useBoardPages(handleActivePageChange);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
@@ -302,10 +303,12 @@ function Dashboard() {
 
   async function toggleTask(note: BoardNoteLike) {
     if (busy) return;
-    await toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleTaskText, {
+    const wasDone = parseTaskNote(note)?.done ?? false;
+    const ok = await toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleTaskText, {
       done: "Task updated.",
       fail: "Could not update the task. Try again from the board.",
     });
+    if (ok && !wasDone) await spawnNextOccurrence({ ...createDeps(), setNotice }, note, localDateString(), assignToPage, pagesState.assignments);
   }
 
   async function toggleImportant(note: BoardNoteLike) {
@@ -519,6 +522,7 @@ function Dashboard() {
               upcoming={upcoming}
               onRandom={openRandomSticky}
             />
+            <TodayBrief notes={notes} today={localDateString()} onOpen={(note) => setReadingKey(note.client_key)} />
 
             <InboxToolbar
               allPageSelected={allPageSelected}

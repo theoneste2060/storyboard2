@@ -178,5 +178,14 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
     return page;
   }, [persistPages, selectPage]);
 
-  return { pagesState, selectPage, syncActivePage, assignCreated, createFolder };
+  /** Assign a sticky to a specific page (a spawned recurrence inherits its parent's page). */
+  const assignToPage = useCallback(
+    (clientKey: string, pageId: string) => {
+      const store = pagesRef.current;
+      if (store.pages.some((pg) => pg.id === pageId)) persistPages(withPageAssignment(store, clientKey, pageId));
+    },
+    [persistPages],
+  );
+
+  return { pagesState, selectPage, syncActivePage, assignCreated, assignToPage, createFolder };
 }

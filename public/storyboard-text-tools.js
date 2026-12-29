@@ -54,6 +54,85 @@ export function upcomingTasks(notes, today, days = 14) {
         .filter(function (t) { return t.task && !t.task.done && t.due && t.due <= endStr; })
         .toSorted(function (a, b) { return a.due.localeCompare(b.due); });
 }
+/* ---------- recurring tasks: "every week", "every Mon/Wed/Fri" (mirrors src/lib/recurrence.ts) ---------- */
+const RECURRENCE_WEEKDAYS = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const RECURRENCE_WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export function parseRecurrence(text) {
+    const every = /\bevery\s+([^#\n]*)/i.exec(text || "");
+    if (every) {
+        const rest = (every[1] || "").trim();
+        const interval = /^(\d+)?\s*(days?|weeks?|months?|years?)\b/i.exec(rest);
+        if (interval) {
+            const amount = Math.max(1, parseInt(interval[1] || "1", 10) || 1);
+            return { kind: "interval", amount: amount, unit: (interval[2] || "day").toLowerCase().replace(/s$/, "") };
+        }
+        const weekdayList = /^((?:sun|mon|tue|wed|thu|fri|sat)(?:day)?(?:\s*(?:,|\/|and)\s*(?:sun|mon|tue|wed|thu|fri|sat)(?:day)?)*)/i.exec(rest);
+        if (weekdayList) {
+            const days = [...new Set((weekdayList[1] || "").toLowerCase().match(/sun|mon|tue|wed|thu|fri|sat/g).map(function (d) { return RECURRENCE_WEEKDAYS[d]; }).filter(function (d) { return typeof d === "number"; }))].toSorted(function (a, b) { return a - b; });
+            if (days.length > 0)
+                return { kind: "weekdays", days: days };
+        }
+        return null;
+    }
+    const word = /\b(daily|weekly|monthly|yearly)\b/i.exec(text || "");
+    if (word) {
+        const unit = { daily: "day", weekly: "week", monthly: "month", yearly: "year" }[word[1].toLowerCase()];
+        if (unit)
+            return { kind: "interval", amount: 1, unit: unit };
+    }
+    return null;
+}
+export function recurrenceLabel(recurrence) {
+    if (!recurrence)
+        return "";
+    if (recurrence.kind === "weekdays")
+        return recurrence.days.map(function (d) { return RECURRENCE_WEEKDAY_LABELS[d] || String(d); }).join("/");
+    if (recurrence.amount === 1)
+        return recurrence.unit === "day" ? "daily" : "every " + recurrence.unit;
+    return "every " + recurrence.amount + " " + recurrence.unit + "s";
+}
+function recurrenceAddMonths(date, months) {
+    const day = date.getUTCDate();
+    const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
+    const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+    target.setUTCDate(Math.min(day, lastDay));
+    return target;
+}
+function advanceRecurrence(date, recurrence) {
+    if (recurrence.kind === "weekdays") {
+        const next = new Date(date);
+        do { next.setUTCDate(next.getUTCDate() + 1); } while (!recurrence.days.includes(next.getUTCDay()));
+        return next;
+    }
+    const next = new Date(date);
+    if (recurrence.unit === "day")
+        next.setUTCDate(next.getUTCDate() + recurrence.amount);
+    else if (recurrence.unit === "week")
+        next.setUTCDate(next.getUTCDate() + recurrence.amount * 7);
+    else if (recurrence.unit === "month")
+        return recurrenceAddMonths(next, recurrence.amount);
+    else
+        return recurrenceAddMonths(next, recurrence.amount * 12);
+    return next;
+}
+export function nextRecurrenceDate(dueISO, recurrence, todayISO) {
+    let next = advanceRecurrence(new Date(dueISO + "T00:00:00Z"), recurrence);
+    let guard = 0;
+    while (next.toISOString().slice(0, 10) <= todayISO && guard < 1000) {
+        next = advanceRecurrence(next, recurrence);
+        guard += 1;
+    }
+    return next.toISOString().slice(0, 10);
+}
+export function recurrenceSpawnText(text, nextDue) {
+    const parsed = parseTask({ text: text || "" });
+    const reopened = parsed && parsed.done ? toggleTaskText(text || "") : (text || "");
+    if (/📅\s*\d{4}-\d{2}-\d{2}/.test(reopened))
+        return reopened.replace(/(📅\s*)\d{4}-\d{2}-\d{2}/, "$1" + nextDue);
+    if (/due[:\s]*\d{4}-\d{2}-\d{2}/i.test(reopened))
+        return reopened.replace(/(due[:\s]*)\d{4}-\d{2}-\d{2}/i, "$1" + nextDue);
+    return reopened.trimEnd() + " 📅 " + nextDue;
+}
 export function groupNotesByDate(notes) {
     const byDate = new Map();
     (notes || []).forEach(function (n) {

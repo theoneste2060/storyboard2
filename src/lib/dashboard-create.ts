@@ -5,12 +5,14 @@ import {
   driveFileText,
   fallbackMimeForName,
   noteToPayload,
+  parseTaskDue,
   parseAppView,
   type BoardNoteLike,
   type ContactInput,
   type DashboardAppView,
   type UploadClassification,
 } from "@/lib/dashboard";
+import { nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText } from "@/lib/recurrence";
 import { consumeShareTarget } from "@/lib/quick-capture";
 
 /**
@@ -81,13 +83,37 @@ export async function toggleNoteText(
   note: BoardNoteLike,
   transform: (text: string) => string,
   messages: { done: string; fail: string },
-): Promise<void> {
+ ): Promise<boolean> {
   deps.setBusy(true);
   deps.setNotice(null);
   const updated = { ...noteToPayload(note, note.client_key), text: transform(note.text ?? "") };
   const ok = await deps.postBoard({ notes: [updated], deleted: [] });
   deps.setBusy(false);
   deps.setNotice(ok ? messages.done : messages.fail);
+  return ok;
+}
+
+/**
+ * When a recurring task is completed, spawn its next occurrence as a fresh
+ * ☐ sticky (due advanced, same page assignment when known) and say so.
+ * Returns true when a follow-up sticky was created.
+ */
+export async function spawnNextOccurrence(
+  deps: DashboardCreateDeps & { setNotice: (notice: string | null) => void },
+  note: BoardNoteLike,
+  today: string,
+  assignToPage: (clientKey: string, pageId: string) => void,
+  assignments: Record<string, string>,
+): Promise<boolean> {
+  const recurrence = parseRecurrence(note.text ?? "");
+  if (!recurrence) return false;
+  const nextDue = nextRecurrenceDate(parseTaskDue(note) ?? today, recurrence, today);
+  const key = await createDashboardSticky(deps, recurrenceSpawnText(note.text ?? "", nextDue), {}, note.color ?? undefined);
+  if (!key) return false;
+  const pageId = assignments[note.client_key];
+  if (pageId) assignToPage(key, pageId);
+  deps.setNotice(`Done ✓ Next occurrence added for ${nextDue} — repeats ${recurrenceLabel(recurrence)}.`);
+  return true;
 }
 
 /** Save a Contacts-form entry as a contact sticky. */

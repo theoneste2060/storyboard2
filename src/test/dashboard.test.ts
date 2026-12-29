@@ -30,6 +30,17 @@ import {
   upcomingTaskNotes,
   type BoardNoteLike,
 } from "../lib/dashboard";
+import {
+  dueTodayTaskNotes,
+  nextRecurrenceDate,
+  overdueTaskNotes,
+  parseRecurrence,
+  pickRandomImportant,
+  recurrenceLabel,
+  recurrenceSpawnText,
+  todayDatedNotes,
+  type Recurrence,
+} from "../lib/recurrence";
 
 const notes: BoardNoteLike[] = [
   {
@@ -265,5 +276,100 @@ describe("board pages cross-device sync metadata", () => {
     expect(shouldAdoptRemotePages("2026-01-01T00:00:00.000Z", "2026-01-01T00:00:00.000Z")).toBe(false);
     expect(shouldAdoptRemotePages("2026-01-01T00:00:00.000Z", null)).toBe(false);
     expect(shouldAdoptRemotePages(null, null)).toBe(false);
+  });
+});
+
+describe("recurring tasks", () => {
+  it("parses interval recurrences", () => {
+    expect(parseRecurrence("☐ Bible study 📅 2026-12-29 every week")).toEqual({ kind: "interval", amount: 1, unit: "week" });
+    expect(parseRecurrence("☐ every 2 weeks")).toEqual({ kind: "interval", amount: 2, unit: "week" });
+    expect(parseRecurrence("☐ every 3 days")).toEqual({ kind: "interval", amount: 3, unit: "day" });
+    expect(parseRecurrence("☐ Every Month")).toEqual({ kind: "interval", amount: 1, unit: "month" });
+    expect(parseRecurrence("☐ weekly sync")).toEqual({ kind: "interval", amount: 1, unit: "week" });
+    expect(parseRecurrence("☐ daily verses")).toEqual({ kind: "interval", amount: 1, unit: "day" });
+  });
+
+  it("parses weekday recurrences", () => {
+    expect(parseRecurrence("☐ Buy milk every Mon/Wed/Fri")).toEqual({ kind: "weekdays", days: [1, 3, 5] });
+    expect(parseRecurrence("☐ every Monday")).toEqual({ kind: "weekdays", days: [1] });
+    expect(parseRecurrence("☐ every sat, sun")).toEqual({ kind: "weekdays", days: [0, 6] });
+  });
+
+  it("returns null without a recurrence", () => {
+    expect(parseRecurrence("☐ One-off thing 📅 2026-12-29")).toBeNull();
+    expect(parseRecurrence("☐ everyday things")).toBeNull();
+    expect(parseRecurrence("Plain note")).toBeNull();
+  });
+
+  it("labels recurrences readably", () => {
+    expect(recurrenceLabel({ kind: "interval", amount: 1, unit: "week" })).toBe("every week");
+    expect(recurrenceLabel({ kind: "interval", amount: 1, unit: "day" })).toBe("daily");
+    expect(recurrenceLabel({ kind: "interval", amount: 2, unit: "month" })).toBe("every 2 months");
+    expect(recurrenceLabel({ kind: "weekdays", days: [1, 3, 5] })).toBe("Mon/Wed/Fri");
+  });
+
+  it("advances intervals from the due date", () => {
+    const weekly: Recurrence = { kind: "interval", amount: 1, unit: "week" };
+    expect(nextRecurrenceDate("2026-12-29", weekly, "2026-12-29")).toBe("2027-01-05");
+    expect(nextRecurrenceDate("2026-12-29", { kind: "interval", amount: 3, unit: "day" }, "2026-12-29")).toBe("2027-01-01");
+  });
+
+  it("skips missed occurrences when completing late", () => {
+    const weekly: Recurrence = { kind: "interval", amount: 1, unit: "week" };
+    expect(nextRecurrenceDate("2026-12-01", weekly, "2026-12-29")).toBe("2027-01-05");
+  });
+
+  it("clamps month-end advances", () => {
+    expect(nextRecurrenceDate("2026-01-31", { kind: "interval", amount: 1, unit: "month" }, "2026-01-31")).toBe("2026-02-28");
+    expect(nextRecurrenceDate("2024-02-29", { kind: "interval", amount: 1, unit: "year" }, "2024-02-29")).toBe("2025-02-28");
+  });
+
+  it("finds the next matching weekday", () => {
+    const mwf: Recurrence = { kind: "weekdays", days: [1, 3, 5] };
+    // 2026-12-29 is a Tuesday -> next is Wednesday 2026-12-30.
+    expect(nextRecurrenceDate("2026-12-29", mwf, "2026-12-29")).toBe("2026-12-30");
+    // Completing the Friday one late (on Monday) skips to the next future slot: Wednesday.
+    expect(nextRecurrenceDate("2026-12-25", mwf, "2026-12-28")).toBe("2026-12-30");
+  });
+
+  it("rewrites the spawn text: reopened, due advanced", () => {
+    expect(recurrenceSpawnText("☑ Bible study 📅 2026-12-29 every week", "2027-01-05"))
+      .toBe("☐ Bible study 📅 2027-01-05 every week");
+    expect(recurrenceSpawnText("☑ Gym due: 2026-12-29 weekly", "2027-01-05"))
+      .toBe("☐ Gym due: 2027-01-05 weekly");
+    expect(recurrenceSpawnText("[x] Call weekly", "2027-01-05"))
+      .toBe("[ ] Call weekly 📅 2027-01-05");
+    // Pre-toggle (still ☐) text also spawns an open occurrence, never a checked one.
+    expect(recurrenceSpawnText("☐ Gym 📅 2026-12-29 weekly", "2027-01-05"))
+      .toBe("☐ Gym 📅 2027-01-05 weekly");
+  });
+});
+
+const mk = (client_key: string, text: string, date: string | null = null): BoardNoteLike => ({ client_key, text, date });
+
+describe("today brief buckets", () => {
+
+  it("splits open tasks into overdue vs due today", () => {
+    const list = [
+      mk("a", "☐ Old 📅 2026-12-20"),
+      mk("b", "☐ Today 📅 2026-12-29"),
+      mk("c", "☐ Future 📅 2027-01-10"),
+      mk("d", "☑ Done old 📅 2026-12-20"),
+      mk("e", "Plain 📅 2026-12-20"),
+    ];
+    expect(overdueTaskNotes(list, "2026-12-29").map((t) => t.note.client_key)).toEqual(["a"]);
+    expect(dueTodayTaskNotes(list, "2026-12-29").map((t) => t.note.client_key)).toEqual(["b"]);
+  });
+
+  it("finds stickies dated today", () => {
+    const list = [mk("a", "dated today", "2026-12-29"), mk("b", "dated later", "2027-01-01"), mk("c", "undated")];
+    expect(todayDatedNotes(list, "2026-12-29").map((n) => n.client_key)).toEqual(["a"]);
+  });
+
+  it("picks a random important sticky with the injected rng", () => {
+    const list = [mk("a", "★ One"), mk("b", "Two"), mk("c", "★ Three")];
+    expect(pickRandomImportant(list, () => 0)?.client_key).toBe("a");
+    expect(pickRandomImportant(list, () => 0.99)?.client_key).toBe("c");
+    expect(pickRandomImportant([mk("b", "Two")])).toBeNull();
   });
 });

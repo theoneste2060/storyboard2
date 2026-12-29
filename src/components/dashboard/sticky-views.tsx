@@ -10,6 +10,7 @@ import {
   Lock,
   Mic,
   PenLine,
+  Repeat,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,9 +27,12 @@ import {
   noteHasImage,
   noteSnippet,
   noteTitle,
+  localDateString,
+  parseTaskDue,
   parseTaskNote,
   type BoardNoteLike,
 } from "@/lib/dashboard";
+import { nextRecurrenceDate, parseRecurrence, recurrenceLabel } from "@/lib/recurrence";
 
 /** One Gmail-style message row (a sticky in list form). */
 export function StickyRow({
@@ -46,6 +50,9 @@ export function StickyRow({
 }) {
   const title = noteTitle(note);
   const task = parseTaskNote(note);
+  const due = task && !task.done ? parseTaskDue(note) : null;
+  const recurrence = task ? parseRecurrence(note.text ?? "") : null;
+  const today = localDateString();
   return (
     <div
       role="button"
@@ -104,6 +111,25 @@ export function StickyRow({
           {note.locked && (
             <Lock className="mb-0.5 ml-2 inline size-3.5 text-slate-500" aria-label="Locked" />
           )}
+          {due && (
+            <span
+              className={cn(
+                "ml-2 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                due < today ? "bg-red-100 text-red-700" : due === today ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600",
+              )}
+            >
+              {due < today ? `Overdue ${due.slice(5)}` : due === today ? "Due today" : `Due ${due.slice(5)}`}
+            </span>
+          )}
+          {recurrence && (
+            <span
+              className="ml-1 inline-flex shrink-0 items-center text-slate-400"
+              title={`Repeats ${recurrenceLabel(recurrence)}`}
+              aria-label={`Repeats ${recurrenceLabel(recurrence)}`}
+            >
+              <Repeat className="size-3.5" aria-hidden="true" />
+            </span>
+          )}
           <span className="text-slate-500"> - {noteSnippet(note)}</span>
         </span>
       </span>
@@ -138,6 +164,9 @@ export function ReadingView({
   onToggleImportant?: (note: BoardNoteLike) => void;
 }) {
   const task = parseTaskNote(note);
+  const taskDue = task ? parseTaskDue(note) : null;
+  const recurrence = task ? parseRecurrence(note.text ?? "") : null;
+  const todayIso = localDateString();
   const displayText = (note.text ?? "")
     .split("\n")
     .filter((line) => !line.trim().toLowerCase().startsWith("drive-file:"))
@@ -203,6 +232,23 @@ export function ReadingView({
           </span>
         )}
       </p>
+      {task && (taskDue || recurrence) && (
+        <p className="mt-1 text-sm text-slate-600">
+          {taskDue && (
+            <>
+              Due <strong>{taskDue}</strong>
+              {taskDue < todayIso ? " · overdue" : taskDue === todayIso ? " · today" : ""}
+            </>
+          )}
+          {recurrence && (
+            <>
+              {taskDue ? " · " : ""}Repeats <strong>{recurrenceLabel(recurrence)}</strong>
+              {!task.done && ` → next ${nextRecurrenceDate(taskDue ?? todayIso, recurrence, todayIso)}`}
+              {!task.done && taskDue ? " · completing spawns the next occurrence" : ""}
+            </>
+          )}
+        </p>
+      )}
 
 
       <div
