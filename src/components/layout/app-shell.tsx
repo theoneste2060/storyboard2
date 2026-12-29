@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Clock,
+  ChevronDown,
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
@@ -14,6 +14,7 @@ import {
   Search,
   Settings,
   Sparkles,
+  Star,
   StickyNote,
   Trash2,
   X,
@@ -21,7 +22,7 @@ import {
 
 import { cn } from "@/lib/utils";
 
-export type ShellFilter = "all" | "images" | "drawings" | "audio" | "locked" | "tasks";
+export type ShellFilter = "all" | "images" | "drawings" | "audio" | "locked" | "tasks" | "important";
 
 type AppShellProps = {
   children: ReactNode;
@@ -38,6 +39,7 @@ type AppShellProps = {
   noteCount?: number | undefined;
   imageCount?: number | undefined;
   taskCount?: number | undefined;
+  importantCount?: number | null | undefined;
   hashtags?: { tag: string; count: number }[] | undefined;
   onTag?: (tag: string) => void;
   trashCount?: number | null | undefined;
@@ -85,6 +87,37 @@ function navItemClass(isActive: boolean, disabled = false) {
 function NavCount({ value }: { value?: number | null | undefined }) {
   if (value === undefined || value === null) return null;
   return <span className="ml-auto text-xs text-slate-600">{value}</span>;
+}
+
+/** Collapsible sidebar dropdown section (Library, Labels, …). */
+function SidebarSection({
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div>
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full items-center gap-1.5 px-6 pb-1.5 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500 hover:text-slate-700"
+      >
+        <ChevronDown
+          className={cn("size-3.5 shrink-0 transition-transform", !open && "-rotate-90")}
+          aria-hidden="true"
+        />
+        {title}
+      </button>
+      {open && children}
+    </div>
+  );
 }
 
 /**
@@ -168,8 +201,8 @@ export function AppDock({
  * JMail/Gmail-structured shell (learned from jmail.world, built fresh):
  * white top bar with pill search, light sidebar with a Compose pill and
  * counted sections, and a floating app dock. Content is always Scylla's
- * real data — gated items (tags/tasks via labels) stay disabled until the
- * Phase 1 schema lands.
+ * real data. Important stickies carry a ★ text prefix, so the Important
+ * menu works without any schema.
  */
 export function AppShell({
   children,
@@ -182,6 +215,7 @@ export function AppShell({
   noteCount,
   imageCount,
   taskCount,
+  importantCount,
   hashtags,
   onTag,
   trashCount,
@@ -189,6 +223,8 @@ export function AppShell({
 }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [labelsOpen, setLabelsOpen] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -332,28 +368,45 @@ export function AppShell({
             </button>
           </div>
 
-          <nav className="space-y-0.5 px-3" aria-label="Stickies">
-            <button type="button" onClick={() => onFilter?.("all")} className={navItemClass(active === "dashboard" && activeFilter === "all")}>
-              <Inbox className="size-5 shrink-0" aria-hidden="true" /> All stickies
-              <NavCount value={noteCount} />
-            </button>
-            <button type="button" onClick={() => onFilter?.("images")} className={navItemClass(activeFilter === "images")}>
-              <ImageIcon className="size-5 shrink-0" aria-hidden="true" /> Images
-              <NavCount value={imageCount} />
-            </button>
-            <button type="button" onClick={() => onFilter?.("drawings")} className={navItemClass(activeFilter === "drawings")}>
-              <PenLine className="size-5 shrink-0" aria-hidden="true" /> Drawings
-            </button>
-            <button type="button" onClick={() => onFilter?.("audio")} className={navItemClass(activeFilter === "audio")}>
-              <Mic className="size-5 shrink-0" aria-hidden="true" /> Voice notes
-            </button>
-            <button type="button" onClick={() => onFilter?.("locked")} className={navItemClass(activeFilter === "locked")}>
-              <Lock className="size-5 shrink-0" aria-hidden="true" /> Locked
-            </button>
-            <button type="button" onClick={() => onFilter?.("tasks")} className={navItemClass(activeFilter === "tasks")}>
-              <ListChecks className="size-5 shrink-0" aria-hidden="true" /> Tasks ☐
-              <NavCount value={taskCount} />
-            </button>
+          <SidebarSection
+            title="Library"
+            open={libraryOpen}
+            onToggle={() => setLibraryOpen((open) => !open)}
+          >
+            <nav className="space-y-0.5 px-3" aria-label="Stickies">
+              <button type="button" onClick={() => onFilter?.("all")} className={navItemClass(active === "dashboard" && activeFilter === "all")}>
+                <Inbox className="size-5 shrink-0" aria-hidden="true" /> All stickies
+                <NavCount value={noteCount} />
+              </button>
+              <button type="button" onClick={() => onFilter?.("images")} className={navItemClass(activeFilter === "images")}>
+                <ImageIcon className="size-5 shrink-0" aria-hidden="true" /> Images
+                <NavCount value={imageCount} />
+              </button>
+              <button type="button" onClick={() => onFilter?.("drawings")} className={navItemClass(activeFilter === "drawings")}>
+                <PenLine className="size-5 shrink-0" aria-hidden="true" /> Drawings
+              </button>
+              <button type="button" onClick={() => onFilter?.("audio")} className={navItemClass(activeFilter === "audio")}>
+                <Mic className="size-5 shrink-0" aria-hidden="true" /> Voice notes
+              </button>
+              <button type="button" onClick={() => onFilter?.("locked")} className={navItemClass(activeFilter === "locked")}>
+                <Lock className="size-5 shrink-0" aria-hidden="true" /> Locked
+              </button>
+              <button type="button" onClick={() => onFilter?.("tasks")} className={navItemClass(activeFilter === "tasks")}>
+                <ListChecks className="size-5 shrink-0" aria-hidden="true" /> Tasks ☐
+                <NavCount value={taskCount} />
+              </button>
+              <button type="button" onClick={() => onFilter?.("important")} className={navItemClass(activeFilter === "important")}>
+                <Star
+                  className={cn("size-5 shrink-0", activeFilter === "important" && "fill-amber-500 text-amber-500")}
+                  aria-hidden="true"
+                />{" "}
+                Important
+                <NavCount value={importantCount} />
+              </button>
+            </nav>
+          </SidebarSection>
+
+          <nav className="mt-3 space-y-0.5 px-3" aria-label="Board">
             <a href="/board" className={navItemClass(active === "board")}>
               <StickyNote className="size-5 shrink-0" aria-hidden="true" /> Freeform board
             </a>
@@ -363,35 +416,32 @@ export function AppShell({
             </a>
           </nav>
 
-          <p className="px-6 pb-1 pt-6 text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Labels
-          </p>
-          <div className="space-y-0.5 px-3" aria-label="Labels">
-            {hashtags && hashtags.length > 0 ? (
-              hashtags.map(({ tag, count }) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => onTag?.(tag)}
-                  className={navItemClass(searchValue === tag)}
-                >
-                  <span className="size-5 shrink-0 text-center text-sm font-bold text-blue-700" aria-hidden="true">#</span>
-                  {tag.slice(1)}
-                  <NavCount value={count} />
-                </button>
-              ))
-            ) : (
-              <p className="px-3 py-1 text-xs leading-relaxed text-slate-400">
-                Add #hashtags in sticky text to create labels.
-              </p>
-            )}
-            <button type="button" disabled title="Important/pin arrives with the Phase 1 schema" className={navItemClass(false, true)}>
-              <Clock className="size-5 shrink-0" aria-hidden="true" /> Important ☆
-              <span className="ml-auto rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
-                Phase 1 schema
-              </span>
-            </button>
-          </div>
+          <SidebarSection
+            title="Labels"
+            open={labelsOpen}
+            onToggle={() => setLabelsOpen((open) => !open)}
+          >
+            <div className="space-y-0.5 px-3" aria-label="Labels">
+              {hashtags && hashtags.length > 0 ? (
+                hashtags.map(({ tag, count }) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => onTag?.(tag)}
+                    className={navItemClass(searchValue === tag)}
+                  >
+                    <span className="size-5 shrink-0 text-center text-sm font-bold text-blue-700" aria-hidden="true">#</span>
+                    {tag.slice(1)}
+                    <NavCount value={count} />
+                  </button>
+                ))
+              ) : (
+                <p className="px-3 py-1 text-xs leading-relaxed text-slate-400">
+                  Add #hashtags in sticky text to create labels.
+                </p>
+              )}
+            </div>
+          </SidebarSection>
 
           <div className="mx-3 mt-6 rounded-2xl border border-slate-200 bg-white p-3.5">
             <p className="flex items-center gap-2 text-sm font-semibold text-slate-800">

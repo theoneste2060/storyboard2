@@ -68,7 +68,7 @@ function firstTextLine(text: string): string {
 
 /** Display title for a note: first meaningful line, else an attachment-aware fallback. */
 export function noteTitle(note: BoardNoteLike): string {
-  const line = firstTextLine(note.text ?? "");
+  const line = firstTextLine(note.text ?? "").replace(/^★\s*/, "");
   if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line;
   if (note.image_url || note.image_media_id) return "Image sticky";
   if (note.drawing_url || note.drawing_media_id) return "Drawing sticky";
@@ -144,6 +144,16 @@ export function buildQuickCaptureNote({ text, existingCount, clientKey, now = ne
     drawing_media_id: null,
     audio_media_id: null,
   };
+}
+
+/** Important stickies (text convention, no schema): text starting with ★. */
+export function isImportantNote(note: BoardNoteLike): boolean {
+  return (note.text ?? "").trimStart().startsWith("★");
+}
+
+export function toggleImportantText(text: string): string {
+  const trimmed = text.trimStart();
+  return trimmed.startsWith("★") ? trimmed.slice("★".length).trimStart() : `★ ${trimmed}`;
 }
 
 /** Text-convention tasks: stickies starting with ☐/☑ or [ ]/[x] are tasks (no schema needed). */

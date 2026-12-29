@@ -1,8 +1,12 @@
 import {
   buildQuickCaptureNote,
   classifyUpload,
+  contactNoteText,
   driveFileText,
   fallbackMimeForName,
+  noteToPayload,
+  type BoardNoteLike,
+  type ContactInput,
   type UploadClassification,
 } from "@/lib/dashboard";
 
@@ -32,6 +36,40 @@ export type StickyMediaFields = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/** Rewrite one sticky's text through a transform (task ☐/☑, important ★). */
+export async function toggleNoteText(
+  deps: {
+    postBoard: DashboardCreateDeps["postBoard"];
+    setBusy: (busy: boolean) => void;
+    setNotice: (notice: string | null) => void;
+  },
+  note: BoardNoteLike,
+  transform: (text: string) => string,
+  messages: { done: string; fail: string },
+): Promise<void> {
+  deps.setBusy(true);
+  deps.setNotice(null);
+  const updated = { ...noteToPayload(note, note.client_key), text: transform(note.text ?? "") };
+  const ok = await deps.postBoard({ notes: [updated], deleted: [] });
+  deps.setBusy(false);
+  deps.setNotice(ok ? messages.done : messages.fail);
+}
+
+/** Save a Contacts-form entry as a contact sticky. */
+export async function saveContactToBoard(input: ContactInput, deps: DashboardCreateDeps): Promise<boolean> {
+  return (await createDashboardSticky(deps, contactNoteText(input))) !== null;
+}
+
+/** Duplicate a sticky (offset copy, keeps its image). */
+export async function duplicateSticky(
+  deps: Pick<DashboardCreateDeps, "postBoard">,
+  note: BoardNoteLike,
+): Promise<boolean> {
+  const base = noteToPayload(note, newClientKey());
+  const copy = { ...base, x: base.x + 24, y: base.y + 24, image_media_id: note.image_media_id ?? null };
+  return deps.postBoard({ notes: [copy], deleted: [] });
 }
 
 /** Upload one file through the media API (signed PUT), like the board does. */

@@ -4,6 +4,7 @@ import {
   contactGroups,
   contactNoteText,
   contactNotes,
+  isImportantNote,
   parseContactNote,
   mediaFileNotes,
   parseAppView,
@@ -19,6 +20,7 @@ import {
   parseTaskNote,
   searchNotes,
   summarizeNotes,
+  toggleImportantText,
   toggleTaskText,
   upcomingTaskNotes,
   type BoardNoteLike,
@@ -185,5 +187,20 @@ describe("dashboard app views (dock)", () => {
     ]);
     expect(saved.map((c) => c.name)).toEqual(["Ana", "Bob"]);
     expect(parseContactNote({ client_key: "x", text: "Ordinary note" })).toBeNull();
+  });
+});
+
+describe("important stickies (star convention)", () => {
+  it("detects the ★ prefix and toggles it on and off", () => {
+    expect(isImportantNote({ client_key: "1", text: "★ Plan 2026" })).toBe(true);
+    expect(isImportantNote({ client_key: "2", text: "Plan 2026" })).toBe(false);
+    expect(isImportantNote({ client_key: "3", text: "  ★ star first" })).toBe(true);
+    expect(toggleImportantText("Plan 2026")).toBe("★ Plan 2026");
+    expect(toggleImportantText("★ Plan 2026")).toBe("Plan 2026");
+    expect(toggleImportantText("★Plan")).toBe("Plan");
+  });
+
+  it("keeps the star out of display titles", () => {
+    expect(noteTitle({ client_key: "1", text: "★ Plan 2026 visit Bigogwe" })).toBe("Plan 2026 visit Bigogwe");
   });
 });

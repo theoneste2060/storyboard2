@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
+  isImportantNote,
   noteHasAudio,
   parseDriveFileRef,
   youtubeIdFromText,
@@ -85,6 +86,11 @@ export function StickyRow({
           ✓
         </button>
       )}
+      {isImportantNote(note) && (
+        <span className="shrink-0 text-base leading-none text-amber-500" title="Important" aria-label="Important">
+          ★
+        </span>
+      )}
       <span
         aria-hidden="true"
         className="grid size-9 shrink-0 place-items-center rounded-lg text-sm font-bold text-slate-700"
@@ -121,6 +127,7 @@ export function ReadingView({
   onDuplicate,
   onDelete,
   onToggleTask,
+  onToggleImportant,
 }: {
   note: BoardNoteLike;
   busy: boolean;
@@ -128,6 +135,7 @@ export function ReadingView({
   onDuplicate: () => void;
   onDelete: () => void;
   onToggleTask?: (note: BoardNoteLike) => void;
+  onToggleImportant?: (note: BoardNoteLike) => void;
 }) {
   const task = parseTaskNote(note);
   const displayText = (note.text ?? "")
@@ -156,6 +164,11 @@ export function ReadingView({
         {task && onToggleTask && (
           <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onToggleTask(note)}>
             {task.done ? "Reopen task" : "Mark done ✓"}
+          </Button>
+        )}
+        {onToggleImportant && (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => onToggleImportant(note)}>
+            {isImportantNote(note) ? "★ Important" : "☆ Mark important"}
           </Button>
         )}
         <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onDuplicate}>

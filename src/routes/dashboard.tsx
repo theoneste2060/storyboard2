@@ -9,7 +9,9 @@ import { ContactsView } from "@/components/dashboard/contacts-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
 import {
-  createDashboardSticky,
+  duplicateSticky,
+  saveContactToBoard,
+  toggleNoteText,
   saveLinkToBoard,
   uploadFilesToBoard,
   uploadScyllaFile,
@@ -20,10 +22,10 @@ import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
   buildQuickCaptureNote,
-  contactNoteText,
   filterNotesByPage,
   extractHashtags,
   greetingForHour,
+  isImportantNote,
   isMediaFilter,
   isNoteArray,
   isSortMode,
@@ -32,7 +34,6 @@ import {
   noteHasDrawing,
   noteHasImage,
   noteTitle,
-  noteToPayload,
   parseAppView,
   parseTaskNote,
   type MediaFilter,
@@ -40,6 +41,7 @@ import {
   recordField,
   searchNotes,
   summarizeNotes,
+  toggleImportantText,
   toggleTaskText,
   upcomingTaskNotes,
   type BoardNoteLike,
@@ -84,6 +86,7 @@ function Dashboard() {
     const value = initialSearchParam("filter");
     return value && isMediaFilter(value) ? value : "all";
   });
+  const [importantOnly, setImportantOnly] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -240,9 +243,9 @@ function Dashboard() {
     if (busy || status !== "ready") return;
     setBusy(true);
     setNotice(null);
-    const key = await createDashboardSticky(createDeps(), contactNoteText(input));
+    const saved = await saveContactToBoard(input, createDeps());
     setBusy(false);
-    setNotice(key ? `Contact \u201c${input.name.trim()}\u201d saved.` : "Could not save the contact. Try again.");
+    setNotice(saved ? `Contact \u201c${input.name.trim()}\u201d saved.` : "Could not save the contact. Try again.");
   }
 
   function createFolder(name: string) {
@@ -301,25 +304,26 @@ function Dashboard() {
   async function duplicateNote(note: BoardNoteLike) {
     if (busy) return;
     setBusy(true);
-    const base = noteToPayload(note, `k${Date.now().toString(36)}${Math.random().toString(36).slice(2, 9)}`);
-    const copy = {
-      ...base,
-      x: base.x + 24,
-      y: base.y + 24,
-      image_media_id: note.image_media_id ?? null,
-    };
-    const ok = await postBoard({ notes: [copy], deleted: [] });
+    const ok = await duplicateSticky({ postBoard }, note);
     setBusy(false);
-    setNotice(ok ? "Duplicated — the copy is saved to your board." : "Could not duplicate. Try again from the board.");
+    setNotice(ok ? "Duplicated \u2014 the copy is saved to your board." : "Could not duplicate. Try again from the board.");
   }
 
   async function toggleTask(note: BoardNoteLike) {
     if (busy) return;
-    setBusy(true);
-    const updated = { ...noteToPayload(note, note.client_key), text: toggleTaskText(note.text ?? "") };
-    const ok = await postBoard({ notes: [updated], deleted: [] });
-    setBusy(false);
-    setNotice(ok ? "Task updated." : "Could not update the task. Try again from the board.");
+    await toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleTaskText, {
+      done: "Task updated.",
+      fail: "Could not update the task. Try again from the board.",
+    });
+  }
+
+  async function toggleImportant(note: BoardNoteLike) {
+    if (busy) return;
+    const wasImportant = isImportantNote(note);
+    await toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleImportantText, {
+      done: wasImportant ? "Removed from Important." : "Marked important \u2605 \u2014 find it under Library \u2192 Important.",
+      fail: "Could not update. Try again from the board.",
+    });
   }
 
   const validActivePageId =
@@ -330,12 +334,16 @@ function Dashboard() {
     syncActivePage(validActivePageId);
   }, [validActivePageId, syncActivePage]);
   const summary = summarizeNotes(notes);
-  const activeFilter: ShellFilter = tab === "images" ? "images" : mediaFilter;
+  const activeFilter: ShellFilter = importantOnly ? "important" : tab === "images" ? "images" : mediaFilter;
 
   function applyShellFilter(filter: ShellFilter) {
     setReadingKey(null);
     setPage(0);
-    if (filter === "images") {
+    setImportantOnly(filter === "important");
+    if (filter === "important") {
+      setTab("all");
+      setMediaFilter("all");
+    } else if (filter === "images") {
       setTab("images");
       setMediaFilter("all");
     } else if (filter === "all") {
@@ -349,6 +357,7 @@ function Dashboard() {
 
   const searched = query.trim() ? searchNotes(visibleNotes, query) : visibleNotes;
   const filtered = searched.filter((note) => {
+    if (importantOnly && !isImportantNote(note)) return false;
     if (tab === "images" && !noteHasImage(note)) return false;
     if (mediaFilter === "drawings" && !noteHasDrawing(note)) return false;
     if (mediaFilter === "audio" && !noteHasAudio(note)) return false;
@@ -391,6 +400,7 @@ function Dashboard() {
   const namePart = email ? email.split("@")[0] : null;
   const hashtags = extractHashtags(notes);
   const taskCount = notes.filter((n) => parseTaskNote(n)).length;
+  const importantCount = notes.filter((n) => isImportantNote(n)).length;
   const upcoming = upcomingTaskNotes(notes, localDateString(), 14);
 
   return (
@@ -408,6 +418,7 @@ function Dashboard() {
       noteCount={status === "ready" ? summary.total : undefined}
       imageCount={summary.withImage}
       taskCount={taskCount}
+      importantCount={importantCount}
       hashtags={hashtags}
       onTag={(tag) => {
         setQuery(tag);
@@ -428,6 +439,7 @@ function Dashboard() {
             onDuplicate={() => void duplicateNote(reading)}
             onDelete={() => void deleteNotes([reading.client_key])}
             onToggleTask={(note) => void toggleTask(note)}
+            onToggleImportant={(note) => void toggleImportant(note)}
           />
         )}
 
@@ -520,6 +532,7 @@ function Dashboard() {
               mediaFilter={mediaFilter}
               onMediaFilter={(value) => {
                 if (isMediaFilter(value)) setMediaFilter(value);
+                setImportantOnly(false);
                 setPage(0);
               }}
               sortMode={sortMode}
@@ -548,6 +561,7 @@ function Dashboard() {
                 aria-selected={tab === "all"}
                 onClick={() => {
                   setTab("all");
+                  setImportantOnly(false);
                   setPage(0);
                 }}
                 className={cn(
@@ -564,6 +578,7 @@ function Dashboard() {
                 aria-selected={tab === "images"}
                 onClick={() => {
                   setTab("images");
+                  setImportantOnly(false);
                   setPage(0);
                 }}
                 className={cn(

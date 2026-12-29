@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 75 / 90 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 77 / 90 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -78,7 +78,8 @@
 - [ ] Multi-board / folders / categories (needs schema boards)
 - [x] Hashtag labels (#tag in text: board tag select + dashboard sidebar, with counts)
 - [ ] Tags + note_tags tables/UI (needs schema)
-- [ ] Pin / favourite / star (needs schema)
+- [x] Pin / favourite / star — ★ text convention: sidebar **Important** filter + count, ☆/★ toggle in the reading view, amber ★ badge on rows (works without the Phase 1 schema)
+- [x] Sidebar dropdown sections — **Library** and **Labels** collapse/expand with a chevron; Board links (Freeform board, Trash) stay visible
 - [ ] Note title & version fields wired
 - [ ] Archives
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
