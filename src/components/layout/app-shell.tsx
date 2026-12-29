@@ -31,7 +31,7 @@ import { ShellAccountLinks } from "@/components/layout/shell-account-links";
 import { ShellTagsSection } from "@/components/layout/shell-tags-section";
 import { AppDock, BrandSvg, ContactsLogo, CALENDAR_LOGO, DRIVE_LOGO, MESSAGES_LOGO, YOUTUBE_LOGO, navItemClass } from "@/components/layout/app-dock";
 
-import type { BoardPage } from "@/lib/dashboard";
+import { groupPagesByFolder, type BoardPage } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
 
 export type ShellFilter = "all" | "images" | "drawings" | "audio" | "locked" | "tasks" | "important" | "archived";
@@ -71,6 +71,8 @@ type AppShellProps = {
   onNewPage?: () => void;
   trashCount?: number | null | undefined;
   userLabel?: string | null;
+  /** Profile avatar image URL (/api/media/<id>) when set. */
+  avatarUrl?: string | null;
 };
 
 
@@ -145,6 +147,7 @@ export function AppShell({
   onNewPage,
   trashCount,
   userLabel,
+  avatarUrl,
 }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
@@ -296,9 +299,9 @@ export function AppShell({
             <div
               title={userLabel ?? "Your private Scylla"}
               aria-label={userLabel ? `Signed in as ${userLabel}` : "Private workspace"}
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 text-sm font-semibold text-white"
+              className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 text-sm font-semibold text-white"
             >
-              {initial}
+              {avatarUrl ? <img src={avatarUrl} alt="" className="size-full object-cover" /> : initial}
             </div>
           </div>
         </div>
@@ -422,19 +425,28 @@ export function AppShell({
                 <LayoutGrid className="size-5 shrink-0" aria-hidden="true" /> All pages
                 <NavCount value={noteCount} />
               </button>
-              {(pages ?? []).map((page) => (
-                <button
-                  key={page.id}
-                  type="button"
-                  onClick={() => onSelectPage?.(page.id)}
-                  aria-pressed={activePageId === page.id}
-                  className={navItemClass(activePageId === page.id)}
-                  title={`${page.name} — everything posted to this page, across all apps`}
-                >
-                  <Folder className="size-5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">{page.name}</span>
-                  <NavCount value={pageCounts?.[page.id]} />
-                </button>
+              {groupPagesByFolder(pages ?? []).map((group) => (
+                <div key={group.folder ?? "__ungrouped"}>
+                  {group.folder && (
+                    <p className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      {group.folder}
+                    </p>
+                  )}
+                  {group.pages.map((page) => (
+                    <button
+                      key={page.id}
+                      type="button"
+                      onClick={() => onSelectPage?.(page.id)}
+                      aria-pressed={activePageId === page.id}
+                      className={navItemClass(activePageId === page.id)}
+                      title={`${page.folder ? `${page.folder} / ` : ""}${page.name} — everything posted to this page, across all apps`}
+                    >
+                      <Folder className="size-5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{page.name}</span>
+                      <NavCount value={pageCounts?.[page.id]} />
+                    </button>
+                  ))}
+                </div>
               ))}
               {onNewPage && (
                 <button type="button" onClick={onNewPage} className={navItemClass(false)}>
@@ -483,7 +495,7 @@ export function AppShell({
                 ? ` · ${noteCount} stickies${imageCount !== undefined ? ` · ${imageCount} images` : ""}`
                 : ""}
             </p>
-            <ShellAccountLinks userLabel={userLabel} />
+            <ShellAccountLinks userLabel={userLabel} avatarUrl={avatarUrl} />
           </div>
           <InstallAppButton />
         </aside>

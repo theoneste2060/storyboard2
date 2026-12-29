@@ -26,6 +26,7 @@ import {
   searchNotes,
   sessionTokenHash,
   setUserPassword,
+  updateUserProfile,
   upsertNotes,
   upsertNotesWithVersions,
   verifyUser,
@@ -34,6 +35,17 @@ import {
   type SqliteUser,
 } from './sqlite-store.server';
 import { assignTag, deleteTag, getOrCreateTagId, listTags, unassignTag } from './sqlite-tags.server';
+
+function sqliteProfileBody(target: SqliteUser) {
+  return {
+    email: target.email,
+    displayName: target.display_name,
+    avatarMediaId: target.avatar_media_id,
+    avatarUrl: target.avatar_media_id ? `/api/media/${target.avatar_media_id}` : null,
+    createdAt: target.created_at,
+    storage: 'sqlite',
+  };
+}
 
 const SESSION_COOKIE = 'scylla_session';
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -235,7 +247,40 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
       }
       return json({ data: 1 });
     }
-    if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email }, storage: 'sqlite' });
+    if (url.pathname === '/api/me') {
+      return json({
+        data: 5,
+        user: { id: user.id, email: user.email, display_name: user.display_name, avatar_media_id: user.avatar_media_id },
+        storage: 'sqlite',
+      });
+    }
+    if (url.pathname === '/api/profile') {
+      if (request.method === 'POST') {
+        const patch: { displayName?: string; avatarMediaId?: number | null } = {};
+        if ('display_name' in body) {
+          if (typeof body['display_name'] !== 'string') return json({ data: 0, error: 'Bad display name.' }, 400);
+          patch.displayName = body['display_name'].trim().slice(0, 60);
+        }
+        if ('avatar_media_id' in body) {
+          const rawAvatar = body['avatar_media_id'];
+          if (rawAvatar === null) {
+            patch.avatarMediaId = null;
+          } else {
+            const avatarId = Number(rawAvatar);
+            if (!Number.isInteger(avatarId) || avatarId <= 0) return json({ data: 0, error: 'Bad avatar image.' }, 400);
+            const media = await getMedia(avatarId, user.id);
+            if (!media || media.kind !== 'photo') return json({ data: 0, error: 'That image does not belong to your account.' }, 400);
+            patch.avatarMediaId = avatarId;
+          }
+        }
+        if (patch.displayName === undefined && patch.avatarMediaId === undefined) {
+          return json({ data: 0, error: 'Nothing to update.' }, 400);
+        }
+        const updated = await updateUserProfile(user.id, patch);
+        return json({ data: 1, profile: sqliteProfileBody(updated ?? user) });
+      }
+      return json({ data: 1, profile: sqliteProfileBody(user) });
+    }
     if (url.pathname === '/api/trash') {
       return json({ data: 1, notes: (await listNotes(user.id, true)).map(serializeNote) });
     }

@@ -6,6 +6,18 @@ import { signupErrorMessage } from './signup-error';
 
 const BOARD_EMAIL = 'theonestedev@gmail.com';
 
+// Profile fields live in auth user_metadata in Supabase mode
+// (scylla_display_name / scylla_avatar_media_id) until a profiles table
+// lands with the Phase 1 schema. Mirrors the SQLite users columns.
+function profileFields(u: { user_metadata?: Record<string, unknown> } | null | undefined) {
+  const meta = u?.user_metadata ?? {};
+  const avatar = Number(meta['scylla_avatar_media_id']);
+  return {
+    display_name: typeof meta['scylla_display_name'] === 'string' ? meta['scylla_display_name'] : '',
+    avatar_media_id: Number.isInteger(avatar) && avatar > 0 ? avatar : null,
+  };
+}
+
 export async function storyboardApi(request: Request): Promise<Response> {
   const headers = new Headers({ 'Cache-Control': 'no-store' });
   const url = new URL(request.url);
@@ -93,11 +105,11 @@ export async function storyboardApi(request: Request): Promise<Response> {
         const { data, error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${url.origin}/auth/callback` } });
         if (error) return json({ data: 0, error: signupErrorMessage(error) }, 400);
         if (!data.session) return json({ data: 2, message: 'Check your email to confirm your account, then sign in.' });
-        return json({ data: 5, user: { id: data.user?.id, email: data.user?.email } });
+        return json({ data: 5, user: { id: data.user?.id, email: data.user?.email, ...profileFields(data.user) } });
       }
       const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error || !data.user) return json({ data: 0, error: 'Wrong email or password, or email not yet confirmed.' }, 401);
-      return json({ data: 5, user: { id: data.user.id, email: data.user.email } });
+      return json({ data: 5, user: { id: data.user.id, email: data.user.email, ...profileFields(data.user) } });
     }
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return json({ data: 0, error: 'Not signed in' }, 401);
@@ -120,7 +132,44 @@ export async function storyboardApi(request: Request): Promise<Response> {
     if (url.pathname === '/api/auth/sessions') return json({ data: 1, sessions: [], storage: 'supabase' });
     if (url.pathname === '/api/auth/revoke-session') return json({ error: 'Session management is only available in local (SQLite) mode.' }, 501);
     if (user.email?.toLowerCase() !== BOARD_EMAIL) return json({ data: 0, error: 'This board uses a fixed account.' }, 403);
-    if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email } });
+    if (url.pathname === '/api/profile') {
+      const profileBody = (u: typeof user) => {
+        const fields = profileFields(u);
+        return {
+          email: u.email ?? '',
+          displayName: fields.display_name,
+          avatarMediaId: fields.avatar_media_id,
+          avatarUrl: fields.avatar_media_id ? `/api/media/${fields.avatar_media_id}` : null,
+          createdAt: u.created_at ?? '',
+          storage: 'supabase',
+        };
+      };
+      if (request.method === 'POST') {
+        const data: Record<string, unknown> = {};
+        if ('display_name' in body) {
+          if (typeof body['display_name'] !== 'string') return json({ data: 0, error: 'Bad display name.' }, 400);
+          data['scylla_display_name'] = body['display_name'].trim().slice(0, 60);
+        }
+        if ('avatar_media_id' in body) {
+          const rawAvatar = body['avatar_media_id'];
+          if (rawAvatar === null) {
+            data['scylla_avatar_media_id'] = null;
+          } else {
+            const avatarId = Number(rawAvatar);
+            if (!Number.isInteger(avatarId) || avatarId <= 0) return json({ data: 0, error: 'Bad avatar image.' }, 400);
+            const { data: owned } = await supabase.from('media').select('id').eq('user_id', user.id).eq('id', avatarId).maybeSingle();
+            if (!owned) return json({ data: 0, error: 'That image does not belong to your account.' }, 400);
+            data['scylla_avatar_media_id'] = avatarId;
+          }
+        }
+        if (!Object.keys(data).length) return json({ data: 0, error: 'Nothing to update.' }, 400);
+        const { data: updated, error } = await supabase.auth.updateUser({ data });
+        if (error) return json({ data: 0, error: signupErrorMessage(error) }, 400);
+        return json({ data: 1, profile: profileBody(updated.user ?? user) });
+      }
+      return json({ data: 1, profile: profileBody(user) });
+    }
+    if (url.pathname === '/api/me') return json({ data: 5, user: { id: user.id, email: user.email, ...profileFields(user) } });
     if (url.pathname === '/api/trash') return json({ data: 1, notes: await fetchDeletedNotes(supabase, user.id) });
     if (url.pathname === '/api/search') {
       const term = (url.searchParams.get('q') ?? '').trim().slice(0, 200);

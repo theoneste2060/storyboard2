@@ -11,6 +11,7 @@ import {
   serializePagesStoreWithMeta,
   shouldAdoptRemotePages,
   withPageAssignment,
+  withPageFolder,
   type BoardPage,
   type PagesStoreLike,
 } from "@/lib/dashboard";
@@ -171,12 +172,21 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
       persistPages(withPageAssignment(store, clientKey, active));
   }, [persistPages]);
 
-  const createFolder = useCallback((name: string): BoardPage => {
-    const page = { id: newDashboardPageId(), name };
+  const createFolder = useCallback((name: string, folder?: string): BoardPage => {
+    const cleanFolder = folder?.trim().slice(0, 40) ?? "";
+    const page: BoardPage = { id: newDashboardPageId(), name, ...(cleanFolder ? { folder: cleanFolder } : {}) };
     persistPages(appendPage(pagesRef.current, page));
     selectPage(page.id);
     return page;
   }, [persistPages, selectPage]);
+
+  /** Move an existing page into a folder (blank = ungrouped); syncs like any store change. */
+  const setPageFolder = useCallback(
+    (pageId: string, folder: string) => {
+      persistPages(withPageFolder(pagesRef.current, pageId, folder));
+    },
+    [persistPages],
+  );
 
   /** Assign a sticky to a specific page (a spawned recurrence inherits its parent's page). */
   const assignToPage = useCallback(
@@ -187,5 +197,5 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
     [persistPages],
   );
 
-  return { pagesState, selectPage, syncActivePage, assignCreated, assignToPage, createFolder };
+  return { pagesState, selectPage, syncActivePage, assignCreated, assignToPage, createFolder, setPageFolder };
 }

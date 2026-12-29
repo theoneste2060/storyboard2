@@ -9,7 +9,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { escapeLikePattern, type NoteRow } from './storyboard';
 
-export type SqliteUser = { id: string; email: string; created_at: string };
+export type SqliteUser = {
+  id: string;
+  email: string;
+  created_at: string;
+  display_name: string;
+  avatar_media_id: number | null;
+};
 
 export type SqliteNoteUpsert = {
   user_id: string;
@@ -59,7 +65,9 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE COLLATE NOCASE,
   password_hash TEXT NOT NULL,
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  display_name TEXT NOT NULL DEFAULT '',
+  avatar_media_id INTEGER REFERENCES media(id) ON DELETE SET NULL
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
@@ -149,6 +157,10 @@ async function openDb(path: string): Promise<DatabaseSync> {
   const names = new Set(columns.map((c) => String(c['name'] ?? '')));
   if (!names.has('title')) db.exec("ALTER TABLE notes ADD COLUMN title TEXT NOT NULL DEFAULT ''");
   if (!names.has('version')) db.exec('ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  const userColumns = db.prepare('PRAGMA table_info(users)').all();
+  const userNames = new Set(userColumns.map((c) => String(c['name'] ?? '')));
+  if (!userNames.has('display_name')) db.exec("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
+  if (!userNames.has('avatar_media_id')) db.exec('ALTER TABLE users ADD COLUMN avatar_media_id INTEGER REFERENCES media(id) ON DELETE SET NULL');
   return db;
 }
 
@@ -221,7 +233,13 @@ function rowToNote(row: Row): NoteRow {
 }
 
 function rowToUser(row: Row): SqliteUser {
-  return { id: toStr(row['id']), email: toStr(row['email']), created_at: toStr(row['created_at']) };
+  return {
+    id: toStr(row['id']),
+    email: toStr(row['email']),
+    created_at: toStr(row['created_at']),
+    display_name: toStr(row['display_name']),
+    avatar_media_id: toNullableNum(row['avatar_media_id']),
+  };
 }
 
 function rowToMedia(row: Row): SqliteMediaRow {
@@ -300,6 +318,8 @@ export async function createUser(email: string, password: string): Promise<Sqlit
     id: globalThis.crypto.randomUUID(),
     email,
     created_at: new Date().toISOString(),
+    display_name: '',
+    avatar_media_id: null,
   };
   db.prepare('INSERT INTO users (id, email, password_hash, created_at) VALUES (?, ?, ?, ?)').run(
     user.id,
@@ -313,7 +333,7 @@ export async function createUser(email: string, password: string): Promise<Sqlit
 export async function verifyUser(email: string, password: string): Promise<SqliteUser | null> {
   const db = await getDb();
   const row = db
-    .prepare('SELECT id, email, password_hash, created_at FROM users WHERE email = ? COLLATE NOCASE')
+    .prepare('SELECT id, email, password_hash, created_at, display_name, avatar_media_id FROM users WHERE email = ? COLLATE NOCASE')
     .get(email);
   if (!row) return null;
   if (!(await verifyPassword(password, toStr(row['password_hash'])))) return null;
@@ -329,7 +349,7 @@ export async function countUsers(): Promise<number> {
 /** The only account, when exactly one exists (board keypad pass-only login). */
 export async function getSingleUser(): Promise<SqliteUser | null> {
   const db = await getDb();
-  const rows = db.prepare('SELECT id, email, created_at FROM users LIMIT 2').all();
+  const rows = db.prepare('SELECT id, email, created_at, display_name, avatar_media_id FROM users LIMIT 2').all();
   return rows.length === 1 && rows[0] ? rowToUser(rows[0]) : null;
 }
 
@@ -355,7 +375,7 @@ export async function getUserBySessionToken(token: string): Promise<SqliteUser |
   const hash = await sha256Hex(token);
   const row = db
     .prepare(
-      'SELECT u.id, u.email, u.created_at, s.expires_at AS expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
+      'SELECT u.id, u.email, u.created_at, u.display_name, u.avatar_media_id, s.expires_at AS expires_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?',
     )
     .get(hash);
   if (!row) return null;
@@ -387,6 +407,22 @@ export async function verifyUserPasswordById(userId: string, password: string): 
 export async function setUserPassword(userId: string, password: string): Promise<void> {
   const db = await getDb();
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword(password), userId);
+}
+
+/** Partial profile update; `undefined` leaves a field unchanged, null clears the avatar. */
+export async function updateUserProfile(
+  userId: string,
+  patch: { displayName?: string; avatarMediaId?: number | null },
+): Promise<SqliteUser | null> {
+  const db = await getDb();
+  if (patch.displayName !== undefined) {
+    db.prepare('UPDATE users SET display_name = ? WHERE id = ?').run(patch.displayName, userId);
+  }
+  if (patch.avatarMediaId !== undefined) {
+    db.prepare('UPDATE users SET avatar_media_id = ? WHERE id = ?').run(patch.avatarMediaId, userId);
+  }
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(userId);
+  return row ? rowToUser(row) : null;
 }
 
 export type SqliteSessionRow = { id: string; created_at: string; expires_at: string };

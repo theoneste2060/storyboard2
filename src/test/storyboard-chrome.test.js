@@ -245,6 +245,19 @@ describe("backup import + templates", () => {
         expect(parsed[1].color).toBe("#fff3a6");
     });
 
+    it("preserves title, tags and version from newer exports", () => {
+        const parsed = parseBackupJson(JSON.stringify({
+            notes: [{ client_key: "a", text: "hi", title: "Budget", tags: ["Finance", "", 3, "Work"], version: 4 }],
+        }));
+        expect(parsed[0].title).toBe("Budget");
+        expect(parsed[0].tags).toEqual(["Finance", "Work"]);
+        expect(parsed[0].version).toBe(4);
+        const legacy = parseBackupJson('[{"client_key":"x"}]');
+        expect(legacy[0].title).toBe("");
+        expect(legacy[0].tags).toEqual([]);
+        expect(legacy[0].version).toBe(0);
+    });
+
     it("accepts a bare array and rejects garbage", () => {
         expect(parseBackupJson('[{"client_key":"x"}]')).toHaveLength(1);
         expect(() => parseBackupJson("not json")).toThrow(/not valid JSON/);

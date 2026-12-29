@@ -414,3 +414,94 @@ describe('SQLite titles, versions, tags and conflicts', () => {
     expect(response.status).toBe(401);
   });
 });
+
+async function uploadMedia(cookie: string, kind: string, mime: string, filename: string): Promise<number> {
+  const upload = await storyboardApi(
+    req('/api/media/upload', { method: 'POST', cookie, body: { kind, mime, size: 4, filename } }),
+  );
+  expect(upload.status).toBe(200);
+  const body = asRecord(await upload.json());
+  const mediaId = Number(body['media_id']);
+  const uploadUrl = typeof body['upload_url'] === 'string' ? body['upload_url'] : '';
+  const put = await storyboardApi(
+    new Request(`${ORIGIN}${uploadUrl}`, {
+      method: 'PUT',
+      headers: { cookie, 'Content-Type': mime },
+      body: new Uint8Array([137, 80, 78, 71]),
+    }),
+  );
+  expect(put.status).toBe(200);
+  return mediaId;
+}
+
+async function getProfile(cookie?: string): Promise<{ status: number; profile: Record<string, unknown> }> {
+  const response = await storyboardApi(req('/api/profile', cookie ? { cookie } : {}));
+  const parsed: unknown = await response.json();
+  return { status: response.status, profile: asRecord(asRecord(parsed)['profile']) };
+}
+
+
+describe('SQLite profile (display name + avatar)', () => {
+  it('defaults to an empty profile and requires a session', async () => {
+    expect((await getProfile()).status).toBe(401);
+    const cookie = await signup(uniqEmail('profile'));
+    const { status, profile } = await getProfile(cookie);
+    expect(status).toBe(200);
+    expect(profile['displayName']).toBe('');
+    expect(profile['avatarMediaId']).toBeNull();
+    expect(profile['avatarUrl']).toBeNull();
+    expect(profile['storage']).toBe('sqlite');
+    expect(String(profile['createdAt'])).toContain('T');
+  });
+
+  it('saves a trimmed display name and mirrors it on /api/me', async () => {
+    const cookie = await signup(uniqEmail('profilename'));
+    const save = await storyboardApi(
+      req('/api/profile', { method: 'POST', cookie, body: { display_name: '  Aline Mukasa  ' } }),
+    );
+    expect(save.status).toBe(200);
+    expect((await getProfile(cookie)).profile['displayName']).toBe('Aline Mukasa');
+    const me = await storyboardApi(req('/api/me', { cookie }));
+    const meBody = asRecord(await me.json());
+    const meUser = asRecord(meBody['user']);
+    expect(meUser['display_name']).toBe('Aline Mukasa');
+    expect(meUser['avatar_media_id']).toBeNull();
+  });
+
+  it('sets, validates and clears an avatar photo', async () => {
+    const cookie = await signup(uniqEmail('profileavatar'));
+    const otherCookie = await signup(uniqEmail('profileother'));
+    const photoId = await uploadMedia(cookie, 'photo', 'image/png', 'me.png');
+    const foreignId = await uploadMedia(otherCookie, 'photo', 'image/png', 'notmine.png');
+    const audioId = await uploadMedia(cookie, 'audio', 'audio/webm', 'voice.webm');
+
+    const foreign = await storyboardApi(
+      req('/api/profile', { method: 'POST', cookie, body: { avatar_media_id: foreignId } }),
+    );
+    expect(foreign.status).toBe(400);
+    const audio = await storyboardApi(
+      req('/api/profile', { method: 'POST', cookie, body: { avatar_media_id: audioId } }),
+    );
+    expect(audio.status).toBe(400);
+
+    const set = await storyboardApi(
+      req('/api/profile', { method: 'POST', cookie, body: { avatar_media_id: photoId } }),
+    );
+    expect(set.status).toBe(200);
+    const after = (await getProfile(cookie)).profile;
+    expect(after['avatarMediaId']).toBe(photoId);
+    expect(after['avatarUrl']).toBe(`/api/media/${photoId}`);
+
+    const cleared = await storyboardApi(
+      req('/api/profile', { method: 'POST', cookie, body: { avatar_media_id: null } }),
+    );
+    expect(cleared.status).toBe(200);
+    expect((await getProfile(cookie)).profile['avatarMediaId']).toBeNull();
+  });
+
+  it('rejects empty updates', async () => {
+    const cookie = await signup(uniqEmail('profileempty'));
+    const response = await storyboardApi(req('/api/profile', { method: 'POST', cookie, body: {} }));
+    expect(response.status).toBe(400);
+  });
+});

@@ -103,6 +103,16 @@ describe("board pages store", () => {
   });
 
   it("sanitizes malformed persisted state", () => {
+    const withFolder = sanitizePagesState({
+        pages: [
+            { id: "main", name: "Main", folder: "Nope" },
+            { id: "p9", name: "Kilanja", folder: " Trips " },
+        ],
+        assignments: {},
+    });
+    expect(withFolder.pages.find((pg) => pg.id === "p9")?.folder).toBe("Trips");
+    expect(withFolder.pages[0].folder).toBeUndefined();
+
     const clean = sanitizePagesState({
       pages: [
         { id: "main", name: "Renamed" },

@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 94 / 101 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 95 / 101 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -63,14 +63,14 @@
 - [x] Origin check, body/media/text/note caps on the API (pre-existing, retained)
 - [x] Owner-only RLS on notes/media (pre-existing schema)
 - [x] Per-note version conflict handling — every note carries a `version` (SQLite mode today; Supabase adds the column with Phase 1): saves echo the version last seen, a stale base version is skipped server-side and reported in a `conflicts` array instead of overwriting, and the saving client adopts the newer server copy with a notice (board status line / dashboard banner)
-- [ ] Full backup + restore tested against real Supabase (export + import built & browser-verified with mocked API; real restore pending staging env)
+- [ ] Full backup + restore tested against real Supabase (export + import built & browser-verified with mocked API; backup round-trip now also preserves title/tags/version; real restore pending staging env)
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
 - [x] SQLite fallback DB — when Supabase env is absent (or `SCYLLA_DB_MODE=sqlite`), the whole API runs on a local SQLite file (`node:sqlite`, `SCYLLA_SQLITE_PATH`, default `./data/scylla.sqlite3`): users/sessions/notes/media tables mirroring the Supabase schema, PBKDF2 password hashing, server-side sessions; notes/search/trash/pages-store/media uploads (files under `SCYLLA_MEDIA_DIR`) all work with zero Supabase config. Verified end-to-end with no Supabase anywhere: a 19-case browser sweep (auth, board, compose, quick capture, kanban, uploads, backup export/import, journal, flashcards, contacts, pages, search, archive, calendar) plus an 11-case feature pass. Supabase remains primary when configured; the fallback is dormant in the Cloudflare build
 - [x] Login page protecting everything — `/login` (sign in / create account, glassmorphism over the Bigogwe photo) in both DB modes; the dashboard redirects signed-out visitors to `/login?next=…`, the board keypad accepts password-only login (single-account shortcut), a Log out button sits in the shell's Private workspace card, and every `/api/*` endpoint requires a valid session (401 otherwise). Email password-reset is Supabase-mode only
-- [x] Account & security page (`/dashboard?view=account`, linked from the Private workspace card) — change password while signed in in both DB modes (current password verified first; SQLite mode also signs out all other sessions), plus active-session list with revoke/sign-out in SQLite mode (Supabase mode shows an explanatory note)
+- [x] Account & security page (`/dashboard?view=account`, linked from the Private workspace card) — change password while signed in in both DB modes (current password verified first; SQLite mode also signs out all other sessions), plus a complete Profile card — display name and avatar photo (upload/change/remove) persisted in both modes (SQLite `users.display_name`/`avatar_media_id` columns; Supabase auth user_metadata) and reflected across the shell (top-bar avatar, Private workspace card, greeting), member-since and storage-mode shown — and an active-session list with revoke/sign-out in SQLite mode (Supabase mode shows an explanatory note)
 
-## Views & organization (schema/phase-gated) — 16/17
+## Views & organization (schema/phase-gated) — 17/17
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
@@ -79,7 +79,7 @@
 - [x] Calendar view by sticky dates + Upcoming due-tasks (calendar year/month/week/day + dashboard banner)
 - [x] Timeline view grouped by sticky date
 - [x] Mind-map view from #hashtags (SVG graph)
-- [ ] Multi-board / folders / categories (needs schema boards)
+- [x] Multi-board / folders / categories — board pages are the boards (synced in both DB modes via `/api/pages-store`): pages now carry an optional `folder` (prompted on create, blank = ungrouped), the sidebar Pages menu groups pages under folder headings, the board picker shows `Folder / Page`, and folders round-trip through both stores (dashboard + board sanitize mirrors) and server sync; categories are the hashtag Labels + proper Tags
 - [x] Hashtag labels (#tag in text: board tag select + dashboard sidebar, with counts)
 - [x] Tags + note_tags tables/UI — real `tags`/`note_tags` tables in SQLite mode (`/api/tags`, `/api/note-tags` assign/remove, `/api/tags/delete`; Supabase mode returns an honest 501 until the Phase 1 tables land): assign/remove tags in the reading view, filter the dashboard from the sidebar **Tags** section with per-tag counts; proper tags sit beside the legacy #hashtag labels
 - [x] Pin / favourite / star — ★ text convention: sidebar **Important** filter + count, ☆/★ toggle in the reading view, amber ★ badge on rows (works without the Phase 1 schema)
@@ -125,7 +125,7 @@
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 189/189 pass (18 files)
+- [x] Tests: 201/201 pass (18 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`

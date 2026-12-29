@@ -10,9 +10,10 @@ const auth = vi.hoisted(() => ({
   verifyOtp: vi.fn(),
   updateUser: vi.fn(),
 }));
+const db = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock('@supabase/ssr', async (importOriginal) => ({
   ...await importOriginal<typeof import('@supabase/ssr')>(),
-  createServerClient: () => ({ auth }),
+  createServerClient: () => ({ auth, from: db.from }),
 }));
 import { storyboardApi } from '../lib/storyboard-api.server';
 
@@ -55,7 +56,7 @@ it('allows the fixed account session', async () => {
   auth.getUser.mockResolvedValue({ data: { user: { id: 'owner', email: 'theonestedev@gmail.com' } } });
   const response = await storyboardApi(new Request('http://localhost:8080/api/me'));
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ data: 5, user: { id: 'owner', email: 'theonestedev@gmail.com' } });
+  expect(await response.json()).toEqual({ data: 5, user: { id: 'owner', email: 'theonestedev@gmail.com', display_name: '', avatar_media_id: null } });
 });
 
 it('sends reset links only to the default email, ignoring supplied email and redirect', async () => {
@@ -137,4 +138,71 @@ it('sessions list is empty in Supabase mode (session mgmt is SQLite-only)', asyn
   expect(await response.json()).toEqual({ data: 1, sessions: [], storage: 'supabase' });
   const revoke = await post('revoke-session', { id: 'whatever' });
   expect(revoke.status).toBe(501);
+});
+function profileCall(method: string, body?: object) {
+  return storyboardApi(new Request('http://localhost:8080/api/profile', {
+    method,
+    headers: { Origin: 'http://localhost:8080', 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  }));
+}
+
+function mockOwnedMedia(id: number | null) {
+  const maybeSingle = vi.fn().mockResolvedValue({ data: id === null ? null : { id }, error: null });
+  const secondEq = vi.fn(() => ({ maybeSingle }));
+  const firstEq = vi.fn(() => ({ eq: secondEq, maybeSingle }));
+  db.from.mockReturnValue({ select: vi.fn(() => ({ eq: firstEq })) });
+}
+
+const ownerWithMeta = {
+  id: 'owner',
+  email: 'theonestedev@gmail.com',
+  created_at: '2026-01-01T00:00:00.000Z',
+  user_metadata: { scylla_display_name: 'Aline', scylla_avatar_media_id: 7 },
+};
+
+it('reads the profile from user metadata (Supabase mode)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: ownerWithMeta } });
+  const response = await profileCall('GET');
+  expect(response.status).toBe(200);
+  const body: unknown = await response.json();
+  expect(JSON.stringify(body)).toContain('"displayName":"Aline"');
+  expect(JSON.stringify(body)).toContain('"avatarMediaId":7');
+  expect(JSON.stringify(body)).toContain('"avatarUrl":"/api/media/7"');
+  expect(JSON.stringify(body)).toContain('"storage":"supabase"');
+});
+
+it('updates the display name via updateUser metadata (Supabase mode)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: ownerWithMeta } });
+  auth.updateUser.mockResolvedValue({
+    data: { user: { ...ownerWithMeta, user_metadata: { scylla_display_name: 'Bob', scylla_avatar_media_id: 7 } } },
+    error: null,
+  });
+  const response = await profileCall('POST', { display_name: 'Bob' });
+  expect(response.status).toBe(200);
+  expect(auth.updateUser).toHaveBeenCalledWith({ data: { scylla_display_name: 'Bob' } });
+  expect(JSON.stringify(await response.json())).toContain('"displayName":"Bob"');
+});
+
+it('sets an owned avatar and rejects an unowned one (Supabase mode)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: ownerWithMeta } });
+  mockOwnedMedia(null);
+  const denied = await profileCall('POST', { avatar_media_id: 999 });
+  expect(denied.status).toBe(400);
+  expect(auth.updateUser).not.toHaveBeenCalled();
+
+  mockOwnedMedia(9);
+  auth.updateUser.mockResolvedValue({
+    data: { user: { ...ownerWithMeta, user_metadata: { scylla_display_name: 'Aline', scylla_avatar_media_id: 9 } } },
+    error: null,
+  });
+  const ok = await profileCall('POST', { avatar_media_id: 9 });
+  expect(ok.status).toBe(200);
+  expect(auth.updateUser).toHaveBeenCalledWith({ data: { scylla_avatar_media_id: 9 } });
+});
+
+it('rejects empty profile updates (Supabase mode)', async () => {
+  auth.getUser.mockResolvedValue({ data: { user: ownerWithMeta } });
+  expect((await profileCall('POST', {})).status).toBe(400);
+  expect(auth.updateUser).not.toHaveBeenCalled();
 });

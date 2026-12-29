@@ -36,6 +36,8 @@ import {
   pageNoteCounts,
   pagesStoreHasContent,
   parsePagesStoreWithMeta,
+  groupPagesByFolder,
+  withPageFolder,
   serializePagesStoreWithMeta,
   shouldAdoptRemotePages,
   parseTaskDue,
@@ -555,5 +557,50 @@ describe("explicit titles, proper tags and PDF drive markers", () => {
       "drive-file:1:document:application/pdf",
     );
     expect(driveFileText("a.pdf", 1, "document", "not a mime!!")).toBe("a.pdf\ndrive-file:1:document");
+  });
+});
+
+describe("board page folders", () => {
+  it("preserves folders through pages-store parse/serialize (legacy stores tolerated)", () => {
+    const raw = JSON.stringify({
+      pages: [
+        { id: "main", name: "Main", folder: "Ignored" },
+        { id: "p1", name: "Kilanja", folder: "  Trips  " },
+        { id: "p2", name: "Forex" },
+      ],
+      assignments: { a: "p1" },
+    });
+    const store = parsePagesStoreWithMeta(raw).store;
+    expect(store.pages.find((pg) => pg.id === "p1")?.folder).toBe("Trips");
+    expect(store.pages.find((pg) => pg.id === "p2")?.folder).toBeUndefined();
+    expect(store.pages[0]?.folder).toBeUndefined();
+    const roundTripped = parsePagesStoreWithMeta(serializePagesStoreWithMeta(store, "2026-01-01T00:00:00.000Z")).store;
+    expect(roundTripped.pages.find((pg) => pg.id === "p1")?.folder).toBe("Trips");
+  });
+
+  it("groups pages with ungrouped first (Main leading) then folders A-Z", () => {
+    const groups = groupPagesByFolder([
+      { id: "main", name: "Main" },
+      { id: "p1", name: "B one", folder: "Beta" },
+      { id: "p2", name: "Loose" },
+      { id: "p3", name: "A one", folder: "Alpha" },
+      { id: "p4", name: "B two", folder: "Beta" },
+    ]);
+    expect(groups.map((g) => g.folder)).toEqual([null, "Alpha", "Beta"]);
+    expect(groups[0]?.pages.map((pg) => pg.id)).toEqual(["main", "p2"]);
+    expect(groups[2]?.pages.map((pg) => pg.id)).toEqual(["p1", "p4"]);
+  });
+
+  it("moves pages between folders and never moves Main", () => {
+    const store = parsePagesStoreWithMeta(JSON.stringify({
+      pages: [{ id: "main", name: "Main" }, { id: "p1", name: "Kilanja" }],
+      assignments: {},
+    })).store;
+    const moved = withPageFolder(store, "p1", " Trips ");
+    expect(moved.pages.find((pg) => pg.id === "p1")?.folder).toBe("Trips");
+    const cleared = withPageFolder(moved, "p1", "  ");
+    expect(cleared.pages.find((pg) => pg.id === "p1")?.folder).toBeUndefined();
+    expect(withPageFolder(store, "main", "Trips")).toBe(store);
+    expect(withPageFolder(store, "missing", "Trips")).toBe(store);
   });
 });

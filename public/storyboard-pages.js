@@ -16,7 +16,7 @@ export function createNotePageSelect(note, pagesState, onAssign) {
     pages.forEach(function (pg) {
         const opt = document.createElement("option");
         opt.value = pg.id;
-        opt.textContent = pg.name;
+        opt.textContent = pg.folder ? pg.folder + " / " + pg.name : pg.name;
         sel.appendChild(opt);
     });
     const current = (pagesState && pagesState.assignments && pagesState.assignments[note.client_key]) || MAIN_PAGE_ID;
@@ -43,7 +43,7 @@ export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus
         if (!sel)
             return;
         const pages = pagesStore.pagesWithCounts(getNotes());
-        const sig = pages.map(function (pg) { return pg.id + ":" + pg.name + ":" + pg.count; }).join(",") + "|" + pagesStore.getActiveId();
+        const sig = pages.map(function (pg) { return pg.id + ":" + pg.name + ":" + (pg.folder || "") + ":" + pg.count; }).join(",") + "|" + pagesStore.getActiveId();
         if (sig === signature)
             return;
         signature = sig;
@@ -55,7 +55,7 @@ export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus
         pages.forEach(function (pg) {
             const opt = document.createElement("option");
             opt.value = pg.id;
-            opt.textContent = pg.name + " (" + pg.count + ")";
+            opt.textContent = (pg.folder ? pg.folder + " / " : "") + pg.name + " (" + pg.count + ")";
             sel.appendChild(opt);
         });
         sel.value = pagesStore.getActiveId();
@@ -73,7 +73,10 @@ export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus
     if (newPageBtn)
         newPageBtn.addEventListener("click", function () {
             const name = prompt("New page name — e.g. Forex, Kilanja, Geotesta, Bible Study:");
-            const pg = name ? pagesStore.create(name) : null;
+            if (!name)
+                return;
+            const folder = prompt("Folder for this page (leave blank for no folder):") || "";
+            const pg = pagesStore.create(name, folder.trim());
             if (!pg)
                 return;
             pagesStore.setActiveId(pg.id);

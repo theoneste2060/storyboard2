@@ -421,3 +421,9 @@ export function promptNewPageName(): string | null {
   const trimmed = name.trim();
   return trimmed || null;
 }
+
+/** Optional folder for the new page (sidebar grouping); "" = ungrouped. */
+export function promptNewPageFolder(): string {
+  const folder = window.prompt("Folder for this page (leave blank for no folder):", "");
+  return folder === null ? "" : folder.trim().slice(0, 40);
+}

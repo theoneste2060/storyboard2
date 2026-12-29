@@ -1,8 +1,51 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, KeyRound, Monitor, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, KeyRound, Monitor, ShieldCheck, User } from "lucide-react";
 import { recordField } from "@/lib/dashboard";
+import { uploadScyllaFile } from "@/lib/dashboard-create";
 
 type SessionRow = { id: string; created_at: string; expires_at: string; current: boolean };
+type ProfileRow = {
+  email: string;
+  displayName: string;
+  avatarMediaId: number | null;
+  avatarUrl: string | null;
+  createdAt: string;
+  storage: string;
+};
+
+function parseProfile(payload: unknown): ProfileRow | null {
+  const raw = recordField(payload, "profile");
+  const email = recordField(raw, "email");
+  if (typeof email !== "string" || !email) return null;
+  const displayName = recordField(raw, "displayName");
+  const avatarUrl = recordField(raw, "avatarUrl");
+  const avatarMediaId = recordField(raw, "avatarMediaId");
+  const createdAt = recordField(raw, "createdAt");
+  const storage = recordField(raw, "storage");
+  return {
+    email,
+    displayName: typeof displayName === "string" ? displayName : "",
+    avatarMediaId: typeof avatarMediaId === "number" && avatarMediaId > 0 ? avatarMediaId : null,
+    avatarUrl: typeof avatarUrl === "string" && avatarUrl ? avatarUrl : null,
+    createdAt: typeof createdAt === "string" ? createdAt : "",
+    storage: typeof storage === "string" ? storage : "",
+  };
+}
+
+async function postProfile(body: { display_name?: string; avatar_media_id?: number | null }): Promise<ProfileRow | null> {
+  const response = await fetch("/api/profile", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = recordField(payload, "error");
+    throw new Error(typeof message === "string" && message ? message : "Could not save your profile. Try again.");
+  }
+  return parseProfile(payload);
+}
 
 function parseSessions(payload: unknown): SessionRow[] | null {
   const raw = recordField(payload, "sessions");
@@ -33,11 +76,20 @@ const inputClass =
   "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
 
 /**
- * Account & security page (`/dashboard?view=account`): change password
- * (both DB modes) and manage active sessions (SQLite mode lists them;
- * Supabase mode returns an empty list — shown as an explanatory note).
+ * Profile & security page (`/dashboard?view=account`): profile (display
+ * name + avatar, both DB modes), change password (both modes), and active
+ * sessions (SQLite mode lists them; Supabase mode returns an empty list —
+ * shown as an explanatory note).
  */
-export function AccountView({ email, onBack }: { email: string | null; onBack: () => void }) {
+export function AccountView({
+  email,
+  onBack,
+  onProfileChange,
+}: {
+  email: string | null;
+  onBack: () => void;
+  onProfileChange?: ((displayName: string, avatarUrl: string | null) => void) | undefined;
+}) {
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -46,6 +98,89 @@ export function AccountView({ email, onBack }: { email: string | null; onBack: (
   const [notice, setNotice] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [profile, setProfile] = useState<ProfileRow | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileNotice, setProfileNotice] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const loadProfile = useCallback(async () => {
+    try {
+      const response = await fetch("/api/profile", { credentials: "include" });
+      const payload: unknown = await response.json().catch(() => null);
+      const parsed = response.ok ? parseProfile(payload) : null;
+      if (parsed) {
+        setProfile(parsed);
+        setNameDraft(parsed.displayName);
+      }
+    } catch {
+      /* profile card stays in its loading/empty state */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  function applyProfile(next: ProfileRow | null) {
+    if (!next) return;
+    setProfile(next);
+    setNameDraft(next.displayName);
+    onProfileChange?.(next.displayName, next.avatarUrl);
+  }
+
+  async function submitName(event: FormEvent) {
+    event.preventDefault();
+    if (profileBusy) return;
+    setProfileBusy(true);
+    setProfileError(null);
+    setProfileNotice(null);
+    try {
+      applyProfile(await postProfile({ display_name: nameDraft.trim().slice(0, 60) }));
+      setProfileNotice("Profile saved.");
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not save your profile. Try again.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function onAvatarFile(file: File | null) {
+    if (!file || profileBusy) return;
+    setProfileBusy(true);
+    setProfileError(null);
+    setProfileNotice(null);
+    try {
+      const uploaded = await uploadScyllaFile(file);
+      if (!uploaded || uploaded.classification.category !== "image") {
+        setProfileError("Please choose an image file for your photo.");
+        return;
+      }
+      applyProfile(await postProfile({ avatar_media_id: uploaded.mediaId }));
+      setProfileNotice("Photo updated.");
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not update your photo. Try again.");
+    } finally {
+      setProfileBusy(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+    }
+  }
+
+  async function removeAvatar() {
+    if (profileBusy || !profile?.avatarMediaId) return;
+    setProfileBusy(true);
+    setProfileError(null);
+    setProfileNotice(null);
+    try {
+      applyProfile(await postProfile({ avatar_media_id: null }));
+      setProfileNotice("Photo removed.");
+    } catch (err) {
+      setProfileError(err instanceof Error ? err.message : "Could not remove your photo. Try again.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
 
   const loadSessions = useCallback(async () => {
     try {
@@ -133,12 +268,99 @@ export function AccountView({ email, onBack }: { email: string | null; onBack: (
         <ArrowLeft className="size-4" aria-hidden="true" /> Overview
       </button>
       <h1 className="mt-3 flex items-center gap-2 text-xl font-semibold text-slate-900">
-        <ShieldCheck className="size-6 text-blue-700" aria-hidden="true" /> Account &amp; security
+        <ShieldCheck className="size-6 text-blue-700" aria-hidden="true" /> Profile &amp; security
       </h1>
       <p className="mt-1 text-sm text-slate-500">
         Signed in as <span className="font-medium text-slate-700">{email ?? "your account"}</span> — this
         password protects your dashboard, board and files.
       </p>
+
+      <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
+        <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
+          <User className="size-5 text-blue-700" aria-hidden="true" /> Your profile
+        </h2>
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          {profile?.avatarUrl ? (
+            <img src={profile.avatarUrl} alt="Your profile" className="size-16 rounded-full object-cover" />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="grid size-16 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-500 to-emerald-500 text-xl font-semibold text-white"
+            >
+              {(profile?.displayName || profile?.email || email || "S").charAt(0).toUpperCase()}
+            </span>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium text-slate-900">{profile?.displayName || profile?.email || email || "Your account"}</p>
+            <p className="truncate text-sm text-slate-500">{profile?.email ?? email ?? ""}</p>
+            {profile?.createdAt && <p className="text-xs text-slate-400">Member since {formatWhen(profile.createdAt)}</p>}
+            {profile?.storage && (
+              <p className="text-xs text-slate-400">
+                {profile.storage === "sqlite" ? "Local database (SQLite)" : "Cloud database (Supabase)"}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={avatarInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              aria-label="Upload a profile photo"
+              onChange={(e) => void onAvatarFile(e.target.files?.[0] ?? null)}
+            />
+            <button
+              type="button"
+              disabled={profileBusy}
+              onClick={() => avatarInputRef.current?.click()}
+              className="rounded-full border border-slate-300 px-3.5 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+            >
+              Change photo
+            </button>
+            {profile?.avatarMediaId && (
+              <button
+                type="button"
+                disabled={profileBusy}
+                onClick={() => void removeAvatar()}
+                className="rounded-full border border-slate-300 px-3.5 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60"
+              >
+                Remove photo
+              </button>
+            )}
+            {profileBusy && <span className="text-xs text-slate-400">Saving…</span>}
+          </div>
+        </div>
+        <form onSubmit={(e) => void submitName(e)} className="mt-4 flex max-w-md items-center gap-2">
+          <label htmlFor="acct-display-name" className="sr-only">
+            Display name
+          </label>
+          <input
+            id="acct-display-name"
+            value={nameDraft}
+            onChange={(e) => setNameDraft(e.target.value)}
+            maxLength={60}
+            placeholder="Display name (shown around Scylla)"
+            className={inputClass}
+          />
+          <button
+            type="submit"
+            disabled={profileBusy}
+            className="shrink-0 rounded-full bg-[#1a73e8] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0b57d0] disabled:opacity-60"
+          >
+            Save name
+          </button>
+        </form>
+        {profileError && (
+          <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            {profileError}
+          </p>
+        )}
+        {profileNotice && (
+          <p role="status" className="mt-3 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+            {profileNotice}
+          </p>
+        )}
+      </div>
 
       <form
         onSubmit={(e) => void submitChange(e)}

@@ -30,6 +30,7 @@ import {
   uploadScreenshotsToBoard,
   type DashboardCreateDeps,
   promptNewPageName,
+  promptNewPageFolder,
   readInitialUrlParams,
   spawnNextOccurrence,
   submitComposeSticky,
@@ -89,6 +90,8 @@ function Dashboard() {
   const [status, setStatus] = useState<LoadStatus>("loading");
   const [notes, setNotes] = useState<BoardNoteLike[]>([]);
   const [email, setEmail] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [trashCount, setTrashCount] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   // URL params are applied in a mount effect (not initializers) so SSR and
@@ -185,6 +188,10 @@ function Dashboard() {
         const meBody: unknown = await me.json();
         const userEmail = recordField(recordField(meBody, "user"), "email");
         if (typeof userEmail === "string") setEmail(userEmail);
+        const userName = recordField(recordField(meBody, "user"), "display_name");
+        if (typeof userName === "string" && userName.trim()) setDisplayName(userName.trim());
+        const avatarId = recordField(recordField(meBody, "user"), "avatar_media_id");
+        if (typeof avatarId === "number" && avatarId > 0) setAvatarUrl(`/api/media/${avatarId}`);
         const boardBody: unknown = await board.json();
         const serverNotes = recordField(boardBody, "notes");
         setNotes(isNoteArray(serverNotes) ? serverNotes : []);
@@ -281,14 +288,16 @@ function Dashboard() {
     setNotice(saved ? `Contact \u201c${input.name.trim()}\u201d saved.` : "Could not save the contact. Try again.");
   }
 
-  function createFolder(name: string) {
-    createBoardFolder(name);
-    setNotice(`Folder “${name}” created — files you add now land in it.`);
+  function createFolder(name: string, folder?: string) {
+    createBoardFolder(name, folder);
+    setNotice(folder ? `Page “${name}” created in folder “${folder}” — files you add now land in it.` : `Folder “${name}” created — files you add now land in it.`);
   }
 
   function askNewPage() {
     const name = promptNewPageName();
-    if (name) createFolder(name);
+    if (!name) return;
+    const folder = promptNewPageFolder();
+    createFolder(name, folder || undefined);
   }
 
   function askScreenshot() {
@@ -417,7 +426,7 @@ function Dashboard() {
     setSelectedKeys((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
-  const namePart = email ? email.split("@")[0] : null;
+  const namePart = displayName || (email ? email.split("@")[0] : null);
   const hashtags = extractHashtags(liveNotes);
   const taskCount = liveNotes.filter((n) => parseTaskNote(n)).length;
   const importantCount = liveNotes.filter((n) => isImportantNote(n)).length;
@@ -433,7 +442,7 @@ function Dashboard() {
       importantCount={importantCount} archivedCount={notes.length - liveNotes.length}
       hashtags={hashtags} tags={tagCounts(liveNotes)} activeTag={selectedTag} onSelectTag={(tag) => { setSelectedTag(tag); setPage(0); setAppView(null); }}
       pages={pagesState.pages} activePageId={validActivePageId} pageCounts={pageCounts} onSelectPage={selectBoardPage} onNewPage={askNewPage}
-      onTag={(tag) => { setQuery(tag); setPage(0); setReadingKey(null); }} trashCount={trashCount} userLabel={email}>
+      onTag={(tag) => { setQuery(tag); setPage(0); setReadingKey(null); }} trashCount={trashCount} userLabel={displayName || email} avatarUrl={avatarUrl}>
       <div className="px-3 py-4 sm:px-5">
         <StatusCards status={status} />
 
@@ -508,7 +517,7 @@ function Dashboard() {
           />
         )}
 
-        {status === "ready" && !reading && appView === "account" && <AccountView email={email} onBack={() => setAppView(null)} />}
+        {status === "ready" && !reading && appView === "account" && <AccountView email={email} onBack={() => setAppView(null)} onProfileChange={(name, url) => { setDisplayName(name.trim() || null); setAvatarUrl(url); }} />}
 
         {status === "ready" && !reading && !appView && (
           <>

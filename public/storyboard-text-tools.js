@@ -359,17 +359,16 @@ export function sanitizePageName(name) {
 export function sanitizePagesState(value) {
     const pages = [{ id: MAIN_PAGE_ID, name: "Main" }];
     const assignments = {};
-    if (!value || typeof value !== "object")
-        return { pages: pages, assignments: assignments };
+    if (!value || typeof value !== "object") return { pages: pages, assignments: assignments };
     const seen = new Set([MAIN_PAGE_ID]);
     (Array.isArray(value.pages) ? value.pages : []).forEach(function (pg) {
         if (!pg || typeof pg.id !== "string" || !pg.id || seen.has(pg.id))
             return;
         const name = sanitizePageName(pg.name);
-        if (!name)
-            return;
+        if (!name) return;
         seen.add(pg.id);
-        pages.push({ id: pg.id, name: name });
+        const folder = pg.id === MAIN_PAGE_ID ? "" : sanitizePageName(pg.folder);
+        pages.push(folder ? { id: pg.id, name: name, folder: folder } : { id: pg.id, name: name });
     });
     if (value.assignments && typeof value.assignments === "object") {
         Object.keys(value.assignments).forEach(function (key) {
@@ -453,49 +452,52 @@ export function createPagesStore(storage, storageKey = PAGES_STORAGE_KEY) {
         notePageId: function (clientKey) { return state.assignments[clientKey] || MAIN_PAGE_ID; },
         pagesWithCounts: function (notes) {
             return state.pages.map(function (pg) {
-                return { id: pg.id, name: pg.name, count: (notes || []).filter(function (n) { return (state.assignments[n.client_key] || MAIN_PAGE_ID) === pg.id; }).length };
+                return { id: pg.id, name: pg.name, folder: pg.folder || "", count: (notes || []).filter(function (n) { return (state.assignments[n.client_key] || MAIN_PAGE_ID) === pg.id; }).length };
             });
         },
         assign: function (clientKey, pageId) {
-            if (!clientKey || !hasPage(pageId))
-                return;
-            if (pageId === MAIN_PAGE_ID)
-                delete state.assignments[clientKey];
-            else
-                state.assignments[clientKey] = pageId;
+            if (!clientKey || !hasPage(pageId)) return;
+            if (pageId === MAIN_PAGE_ID) delete state.assignments[clientKey];
+            else state.assignments[clientKey] = pageId;
             save();
         },
         assignNew: function (clientKey) {
             if (clientKey && activeId)
                 this.assign(clientKey, activeId);
         },
-        create: function (name) {
+        create: function (name, folder) {
             const clean = sanitizePageName(name);
-            if (!clean)
-                return null;
+            if (!clean) return null;
             const pg = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: clean };
+            const cleanFolder = sanitizePageName(folder);
+            if (cleanFolder) pg.folder = cleanFolder;
             state.pages.push(pg);
             save();
             return pg;
         },
+        setFolder: function (id, folder) {
+            if (id === MAIN_PAGE_ID) return false;
+            const pg = state.pages.find(function (x) { return x.id === id; });
+            if (!pg) return false;
+            const clean = sanitizePageName(folder);
+            if (clean) pg.folder = clean; else delete pg.folder;
+            save();
+            return true;
+        },
         rename: function (id, name) {
-            if (id === MAIN_PAGE_ID)
-                return false;
+            if (id === MAIN_PAGE_ID) return false;
             const clean = sanitizePageName(name);
             const pg = state.pages.find(function (x) { return x.id === id; });
-            if (!pg || !clean)
-                return false;
+            if (!pg || !clean) return false;
             pg.name = clean;
             save();
             return true;
         },
         remove: function (id) {
-            if (id === MAIN_PAGE_ID || !hasPage(id))
-                return false;
+            if (id === MAIN_PAGE_ID || !hasPage(id)) return false;
             state.pages = state.pages.filter(function (pg) { return pg.id !== id; });
             Object.keys(state.assignments).forEach(function (key) {
-                if (state.assignments[key] === id)
-                    delete state.assignments[key];
+                if (state.assignments[key] === id) delete state.assignments[key];
             });
             if (activeId === id)
                 activeId = MAIN_PAGE_ID;
@@ -510,12 +512,9 @@ export function parseBackupJson(text) {
     let data;
     try {
         data = JSON.parse(text);
-    } catch {
-        throw new Error("That file is not valid JSON.");
-    }
+    } catch { throw new Error("That file is not valid JSON."); }
     const list = Array.isArray(data) ? data : (data && Array.isArray(data.notes) ? data.notes : null);
-    if (!list)
-        throw new Error("No notes list found in that backup file.");
+    if (!list) throw new Error("No notes list found in that backup file.");
     const num = backupNum;
     const str = backupStr;
     return list.map(function (n, i) {
@@ -531,6 +530,9 @@ export function parseBackupJson(text) {
             date: str(n.date), date_show: n.date_show !== false, locked: n.locked === true,
             image_media_id: num(n.image_media_id, null), drawing_media_id: num(n.drawing_media_id, null), audio_media_id: num(n.audio_media_id, null),
             image_data: str(n.image_data), drawing_data: str(n.drawing_data), audio_data: str(n.audio_data), audio_mime: str(n.audio_mime),
+            title: typeof n.title === "string" ? n.title.slice(0, 200) : "",
+            tags: Array.isArray(n.tags) ? n.tags.filter(function (t) { return typeof t === "string" && t.trim(); }).map(function (t) { return t.trim().slice(0, 40); }).slice(0, 20) : [],
+            version: num(n.version, 0),
             z: num(n.z, i + 1),
         };
     });

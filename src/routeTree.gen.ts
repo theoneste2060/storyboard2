@@ -17,6 +17,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiNoteTagsRouteImport } from './routes/api/note-tags'
 import { Route as ApiPagesStoreRouteImport } from './routes/api/pages-store'
+import { Route as ApiProfileRouteImport } from './routes/api/profile'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiStoryboardRouteImport } from './routes/api/storyboard'
 import { Route as ApiTagsRouteImport } from './routes/api/tags'
@@ -74,6 +75,11 @@ const ApiNoteTagsRoute = ApiNoteTagsRouteImport.update({
 const ApiPagesStoreRoute = ApiPagesStoreRouteImport.update({
   id: '/api/pages-store',
   path: '/api/pages-store',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiProfileRoute = ApiProfileRouteImport.update({
+  id: '/api/profile',
+  path: '/api/profile',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSearchRoute = ApiSearchRouteImport.update({
@@ -176,6 +182,7 @@ export interface FileRoutesByFullPath {
   '/api/me': typeof ApiMeRoute
   '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
+  '/api/profile': typeof ApiProfileRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/tags': typeof ApiTagsRouteWithChildren
@@ -204,6 +211,7 @@ export interface FileRoutesByTo {
   '/api/me': typeof ApiMeRoute
   '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
+  '/api/profile': typeof ApiProfileRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/tags': typeof ApiTagsRouteWithChildren
@@ -233,6 +241,7 @@ export interface FileRoutesById {
   '/api/me': typeof ApiMeRoute
   '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
+  '/api/profile': typeof ApiProfileRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/tags': typeof ApiTagsRouteWithChildren
@@ -263,6 +272,7 @@ export interface FileRouteTypes {
     | '/api/me'
     | '/api/note-tags'
     | '/api/pages-store'
+    | '/api/profile'
     | '/api/search'
     | '/api/storyboard'
     | '/api/tags'
@@ -291,6 +301,7 @@ export interface FileRouteTypes {
     | '/api/me'
     | '/api/note-tags'
     | '/api/pages-store'
+    | '/api/profile'
     | '/api/search'
     | '/api/storyboard'
     | '/api/tags'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/api/me'
     | '/api/note-tags'
     | '/api/pages-store'
+    | '/api/profile'
     | '/api/search'
     | '/api/storyboard'
     | '/api/tags'
@@ -348,6 +360,7 @@ export interface RootRouteChildren {
   ApiMeRoute: typeof ApiMeRoute
   ApiNoteTagsRoute: typeof ApiNoteTagsRouteWithChildren
   ApiPagesStoreRoute: typeof ApiPagesStoreRoute
+  ApiProfileRoute: typeof ApiProfileRoute
   ApiSearchRoute: typeof ApiSearchRoute
   ApiStoryboardRoute: typeof ApiStoryboardRoute
   ApiTagsRoute: typeof ApiTagsRouteWithChildren
@@ -422,6 +435,13 @@ declare module '@tanstack/react-router' {
       path: '/api/pages-store'
       fullPath: '/api/pages-store'
       preLoaderRoute: typeof ApiPagesStoreRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/profile': {
+      id: '/api/profile'
+      path: '/api/profile'
+      fullPath: '/api/profile'
+      preLoaderRoute: typeof ApiProfileRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/search': {
@@ -585,6 +605,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMeRoute: ApiMeRoute,
   ApiNoteTagsRoute: ApiNoteTagsRouteWithChildren,
   ApiPagesStoreRoute: ApiPagesStoreRoute,
+  ApiProfileRoute: ApiProfileRoute,
   ApiSearchRoute: ApiSearchRoute,
   ApiStoryboardRoute: ApiStoryboardRoute,
   ApiTagsRoute: ApiTagsRouteWithChildren,

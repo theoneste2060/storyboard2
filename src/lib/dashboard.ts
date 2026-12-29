@@ -248,9 +248,7 @@ export function tagCounts(notes: BoardNoteLike[]): { name: string; count: number
     if (isArchivedNote(note)) continue;
     for (const name of new Set(note.tags ?? [])) counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  return [...counts.entries()]
-    .map(([name, count]) => ({ name, count }))
-    .toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  return [...counts.entries()].map(([name, count]) => ({ name, count })).toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 }
 
 /** Reads a field off an unknown JSON body without unsafe type assertions. */
@@ -520,7 +518,8 @@ export function formatJournalDate(dateISO: string): string {
 export const PAGE_STORE_KEY = "sticky_storyboard_pages_v1";
 export const MAIN_DASHBOARD_PAGE_ID = "main";
 
-export type BoardPage = { id: string; name: string };
+/** A board page; `folder` optionally groups pages into sidebar folders. */
+export type BoardPage = { id: string; name: string; folder?: string };
 export type PagesStoreLike = { pages: BoardPage[]; assignments: Record<string, string> };
 
 export function emptyPagesStore(): PagesStoreLike {
@@ -532,27 +531,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function parsePagesStore(raw: string | null | undefined): PagesStoreLike {
-  if (!raw)
-    return emptyPagesStore();
+  if (!raw) return emptyPagesStore();
   let value: unknown;
   try {
     value = JSON.parse(raw);
   } catch {
     return emptyPagesStore();
   }
-  if (!isRecord(value))
-    return emptyPagesStore();
+  if (!isRecord(value)) return emptyPagesStore();
   const pages: BoardPage[] = [{ id: MAIN_DASHBOARD_PAGE_ID, name: "Main" }];
   const seen = new Set<string>([MAIN_DASHBOARD_PAGE_ID]);
   if (Array.isArray(value["pages"])) {
     value["pages"].forEach((pg) => {
       if (!isRecord(pg))
         return;
-      const { id, name } = pg;
+      const { id, name, folder } = pg;
       if (typeof id !== "string" || !id || seen.has(id) || typeof name !== "string" || !name.trim())
         return;
       seen.add(id);
-      pages.push({ id, name: name.trim() });
+      const cleanFolder = typeof folder === "string" ? folder.trim().slice(0, 40) : "";
+      pages.push({ id, name: name.trim(), ...(cleanFolder ? { folder: cleanFolder } : {}) });
     });
   }
   const assignments: Record<string, string> = {};
@@ -584,8 +582,7 @@ export function parsePagesStoreWithMeta(raw: string | null | undefined): PagesSt
   let updatedAt: string | null = null;
   try {
     const value: unknown = JSON.parse(raw ?? "");
-    if (value && typeof value === "object" && "updatedAt" in value && typeof value.updatedAt === "string")
-      updatedAt = value.updatedAt;
+    if (value && typeof value === "object" && "updatedAt" in value && typeof value.updatedAt === "string") updatedAt = value.updatedAt;
   } catch {
     /* legacy or malformed — no timestamp */
   }
@@ -593,27 +590,42 @@ export function parsePagesStoreWithMeta(raw: string | null | undefined): PagesSt
 }
 
 /** True when a store carries user content beyond the default Main page. */
-export function pagesStoreHasContent(store: PagesStoreLike): boolean {
-  return store.pages.length > 1 || Object.keys(store.assignments).length > 0;
-}
+export function pagesStoreHasContent(store: PagesStoreLike): boolean { return store.pages.length > 1 || Object.keys(store.assignments).length > 0; }
 
 /** Last-write-wins by ISO timestamp: adopt the remote copy only when newer. */
-export function shouldAdoptRemotePages(localUpdatedAt: string | null, remoteUpdatedAt: string | null): boolean {
-  if (!remoteUpdatedAt) return false;
-  return !localUpdatedAt || remoteUpdatedAt > localUpdatedAt;
-}
+export function shouldAdoptRemotePages(localUpdatedAt: string | null, remoteUpdatedAt: string | null): boolean { if (!remoteUpdatedAt) return false; return !localUpdatedAt || remoteUpdatedAt > localUpdatedAt; }
 
 export function appendPage(store: PagesStoreLike, page: BoardPage): PagesStoreLike {
-  if (store.pages.some((pg) => pg.id === page.id))
-    return store;
+  if (store.pages.some((pg) => pg.id === page.id)) return store;
   return { ...store, pages: [...store.pages, page] };
 }
 
-export function withPageAssignment(
-  store: PagesStoreLike,
-  noteKey: string,
-  pageId: string,
-): PagesStoreLike {
+/** Group pages for the sidebar: ungrouped (Main first) then each folder A–Z. */
+export function groupPagesByFolder(pages: BoardPage[]): { folder: string | null; pages: BoardPage[] }[] {
+  const groups = new Map<string | null, BoardPage[]>();
+  for (const page of pages) {
+    const key = page.id === MAIN_DASHBOARD_PAGE_ID ? null : page.folder?.trim() || null;
+    groups.set(key, [...(groups.get(key) ?? []), page]);
+  }
+  const folderNames = [...groups.keys()].filter((k): k is string => k !== null).toSorted((a, b) => a.localeCompare(b));
+  const ordered: { folder: string | null; pages: BoardPage[] }[] = [];
+  const ungrouped = groups.get(null);
+  if (ungrouped?.length) ordered.push({ folder: null, pages: ungrouped });
+  for (const folder of folderNames) ordered.push({ folder, pages: groups.get(folder) ?? [] });
+  return ordered;
+}
+
+/** Move a page into a folder (blank folder = ungrouped). Main stays put. */
+export function withPageFolder(store: PagesStoreLike, pageId: string, folder: string): PagesStoreLike {
+  if (pageId === MAIN_DASHBOARD_PAGE_ID || !store.pages.some((pg) => pg.id === pageId)) return store;
+  const clean = folder.trim().slice(0, 40);
+  return {
+    ...store,
+    pages: store.pages.map((pg) => (pg.id !== pageId ? pg : clean ? { ...pg, folder: clean } : { id: pg.id, name: pg.name })),
+  };
+}
+
+export function withPageAssignment(store: PagesStoreLike, noteKey: string, pageId: string): PagesStoreLike {
   const assignments = { ...store.assignments };
   if (pageId !== MAIN_DASHBOARD_PAGE_ID && store.pages.some((pg) => pg.id === pageId))
     assignments[noteKey] = pageId;
@@ -626,9 +638,7 @@ export function newDashboardPageId(): string {
 }
 
 /** "#Bible Study" and the page "Bible Study" both normalize to "biblestudy". */
-export function normalizePageTag(name: string): string {
-  return name.toLowerCase().replace(/^#/, "").replace(/[^a-z0-9]/g, "");
-}
+export function normalizePageTag(name: string): string { return name.toLowerCase().replace(/^#/, "").replace(/[^a-z0-9]/g, ""); }
 
 export function notePageIds(note: BoardNoteLike, store: PagesStoreLike): string[] {
   const ids = new Set<string>();
