@@ -135,25 +135,21 @@
   .bg-swatch.on{box-shadow:0 0 0 3px #1f7ae0}
   .private-chip{background:#1e4d2e;color:#bff0c9;border-radius:999px;padding:5px 12px;font-size:12.5px}
   /* Bigogwe hills, Nyabihu District — photo: RwandaTrip (rwandatrip.com) */
-  #boardWrap.bg-bigogwe{background:#7fae4c url('/images/bigogwe.jpg') center 55%/cover no-repeat}
-  #boardInner.bg-bigogwe{background:#7fae4c url('/images/bigogwe.jpg') center 92%/cover no-repeat}
-
-  /* more Bigogwe photos — sources: Ibere rya Bigogwe (ibereryabigogwe.com), Gorilla Expeditions, Rwanda Govt Flickr */
-  #boardWrap.bg-bigogwe-inyambo{background:#7fae4c url('/images/bigogwe-inyambo.jpg') center 55%/cover no-repeat}
-  #boardInner.bg-bigogwe-inyambo{background:#7fae4c url('/images/bigogwe-inyambo.jpg') center 55%/cover no-repeat}
-  #boardWrap.bg-bigogwe-herder{background:#7fae4c url('/images/bigogwe-herder.jpg') center 60%/cover no-repeat}
-  #boardInner.bg-bigogwe-herder{background:#7fae4c url('/images/bigogwe-herder.jpg') center 85%/cover no-repeat}
-  #boardWrap.bg-bigogwe-culture{background:#7fae4c url('/images/bigogwe-culture.jpg') center 55%/cover no-repeat}
-  #boardInner.bg-bigogwe-culture{background:#7fae4c url('/images/bigogwe-culture.jpg') center 70%/cover no-repeat}
-  #boardWrap.bg-bigogwe-cow{background:#7fae4c url('/images/bigogwe-cow.jpg') center 50%/cover no-repeat}
-  #boardInner.bg-bigogwe-cow{background:#7fae4c url('/images/bigogwe-cow.jpg') center 45%/cover no-repeat}
-  #boardWrap.bg-bigogwe-horns{background:#7fae4c url('/images/bigogwe-horns.jpg') center/cover no-repeat}
-  #boardInner.bg-bigogwe-horns{background:#7fae4c url('/images/bigogwe-horns.jpg') center/cover no-repeat}
-  #boardWrap.bg-bigogwe-guides{background:#7fae4c url('/images/bigogwe-guides.jpg') center/cover no-repeat}
-  #boardInner.bg-bigogwe-guides{background:#7fae4c url('/images/bigogwe-guides.jpg') center/cover no-repeat}
-  #boardWrap.bg-midnight,#boardInner.bg-midnight{background-color:#101c2c;background-image:radial-gradient(rgba(255,255,255,.09) 1.6px,transparent 1.7px)}
-  #boardWrap.bg-ocean,#boardInner.bg-ocean{background-color:#0f3d5c;background-image:radial-gradient(rgba(255,255,255,.10) 1.6px,transparent 1.7px)}
-  #boardWrap.bg-paper,#boardInner.bg-paper{background-color:#f3efe4;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px)}
+  /* photo backgrounds: fit the screen (cover) and stay fixed while the board scrolls */
+  #boardWrap.bg-bigogwe{background:#7fae4c url('/images/bigogwe.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-bigogwe-inyambo{background:#7fae4c url('/images/bigogwe-inyambo.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe-inyambo{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-bigogwe-herder{background:#7fae4c url('/images/bigogwe-herder.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe-herder{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-bigogwe-culture{background:#7fae4c url('/images/bigogwe-culture.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe-culture{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-bigogwe-cow{background:#7fae4c url('/images/bigogwe-cow.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe-cow{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-bigogwe-horns{background:#7fae4c url('/images/bigogwe-horns.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe-horns{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
+  #boardWrap.bg-bigogwe-guides{background:#7fae4c url('/images/bigogwe-guides.jpg') center/cover fixed no-repeat}
+  #boardInner.bg-bigogwe-guides{background-color:transparent;background-image:radial-gradient(rgba(0,0,0,.10) 1.6px,transparent 1.7px),radial-gradient(rgba(255,255,255,.05) 1.6px,transparent 1.7px)}
 
   /* Increment 5 views: kanban/calendar/timeline/mind-map, templates, tags */
   .kb-wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;align-items:start}

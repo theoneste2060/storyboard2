@@ -38,7 +38,7 @@
 - [x] Board right rail (AI Assistant / Upcoming Events / Quick Stats) removed per owner request — live stats + upcoming due-tasks stay on the dashboard
 - [x] JSON export of the whole board (download)
 - [x] Backup import — restore a Story-Board JSON file (validated, with confirm)
-- [x] 7 Bigogwe photo backgrounds + Cork/Midnight/Ocean/Paper, selectable & persisted
+- [x] 7 Bigogwe photo backgrounds + Cork/Midnight/Ocean/Paper, selectable & persisted — photos fit the screen (cover on the viewport layer) and stay fixed while the board scrolls over them
 - [x] Board responsive pass (≤640px: 16px inputs, compact chrome)
 
 ## Command Center dashboard — JMail structure (`/dashboard`) — 10/10
