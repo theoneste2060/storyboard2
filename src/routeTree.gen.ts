@@ -15,9 +15,11 @@ import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiMeRouteImport } from './routes/api/me'
+import { Route as ApiNoteTagsRouteImport } from './routes/api/note-tags'
 import { Route as ApiPagesStoreRouteImport } from './routes/api/pages-store'
 import { Route as ApiSearchRouteImport } from './routes/api/search'
 import { Route as ApiStoryboardRouteImport } from './routes/api/storyboard'
+import { Route as ApiTagsRouteImport } from './routes/api/tags'
 import { Route as ApiTrashRouteImport } from './routes/api/trash'
 import { Route as AuthCallbackRouteImport } from './routes/auth/callback'
 import { Route as ApiAuthChangePasswordRouteImport } from './routes/api/auth/change-password'
@@ -30,6 +32,8 @@ import { Route as ApiAuthSessionsRouteImport } from './routes/api/auth/sessions'
 import { Route as ApiAuthSignupRouteImport } from './routes/api/auth/signup'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media/$id'
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
+import { Route as ApiNoteTagsRemoveRouteImport } from './routes/api/note-tags/remove'
+import { Route as ApiTagsDeleteRouteImport } from './routes/api/tags/delete'
 import { Route as ApiMediaBlobIdRouteImport } from './routes/api/media/blob/$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -62,6 +66,11 @@ const ApiMeRoute = ApiMeRouteImport.update({
   path: '/api/me',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNoteTagsRoute = ApiNoteTagsRouteImport.update({
+  id: '/api/note-tags',
+  path: '/api/note-tags',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPagesStoreRoute = ApiPagesStoreRouteImport.update({
   id: '/api/pages-store',
   path: '/api/pages-store',
@@ -75,6 +84,11 @@ const ApiSearchRoute = ApiSearchRouteImport.update({
 const ApiStoryboardRoute = ApiStoryboardRouteImport.update({
   id: '/api/storyboard',
   path: '/api/storyboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTagsRoute = ApiTagsRouteImport.update({
+  id: '/api/tags',
+  path: '/api/tags',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiTrashRoute = ApiTrashRouteImport.update({
@@ -137,6 +151,16 @@ const ApiMediaUploadRoute = ApiMediaUploadRouteImport.update({
   path: '/api/media/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiNoteTagsRemoveRoute = ApiNoteTagsRemoveRouteImport.update({
+  id: '/remove',
+  path: '/remove',
+  getParentRoute: () => ApiNoteTagsRoute,
+} as any)
+const ApiTagsDeleteRoute = ApiTagsDeleteRouteImport.update({
+  id: '/delete',
+  path: '/delete',
+  getParentRoute: () => ApiTagsRoute,
+} as any)
 const ApiMediaBlobIdRoute = ApiMediaBlobIdRouteImport.update({
   id: '/api/media/blob/$id',
   path: '/api/media/blob/$id',
@@ -150,9 +174,11 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
+  '/api/tags': typeof ApiTagsRouteWithChildren
   '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
@@ -165,6 +191,8 @@ export interface FileRoutesByFullPath {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/note-tags/remove': typeof ApiNoteTagsRemoveRoute
+  '/api/tags/delete': typeof ApiTagsDeleteRoute
   '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRoutesByTo {
@@ -174,9 +202,11 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
+  '/api/tags': typeof ApiTagsRouteWithChildren
   '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
@@ -189,6 +219,8 @@ export interface FileRoutesByTo {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/note-tags/remove': typeof ApiNoteTagsRemoveRoute
+  '/api/tags/delete': typeof ApiTagsDeleteRoute
   '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRoutesById {
@@ -199,9 +231,11 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
+  '/api/note-tags': typeof ApiNoteTagsRouteWithChildren
   '/api/pages-store': typeof ApiPagesStoreRoute
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
+  '/api/tags': typeof ApiTagsRouteWithChildren
   '/api/trash': typeof ApiTrashRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
@@ -214,6 +248,8 @@ export interface FileRoutesById {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/note-tags/remove': typeof ApiNoteTagsRemoveRoute
+  '/api/tags/delete': typeof ApiTagsDeleteRoute
   '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRouteTypes {
@@ -225,9 +261,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/api/me'
+    | '/api/note-tags'
     | '/api/pages-store'
     | '/api/search'
     | '/api/storyboard'
+    | '/api/tags'
     | '/api/trash'
     | '/auth/callback'
     | '/api/auth/change-password'
@@ -240,6 +278,8 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
+    | '/api/note-tags/remove'
+    | '/api/tags/delete'
     | '/api/media/blob/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -249,9 +289,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/api/me'
+    | '/api/note-tags'
     | '/api/pages-store'
     | '/api/search'
     | '/api/storyboard'
+    | '/api/tags'
     | '/api/trash'
     | '/auth/callback'
     | '/api/auth/change-password'
@@ -264,6 +306,8 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
+    | '/api/note-tags/remove'
+    | '/api/tags/delete'
     | '/api/media/blob/$id'
   id:
     | '__root__'
@@ -273,9 +317,11 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/api/me'
+    | '/api/note-tags'
     | '/api/pages-store'
     | '/api/search'
     | '/api/storyboard'
+    | '/api/tags'
     | '/api/trash'
     | '/auth/callback'
     | '/api/auth/change-password'
@@ -288,6 +334,8 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
+    | '/api/note-tags/remove'
+    | '/api/tags/delete'
     | '/api/media/blob/$id'
   fileRoutesById: FileRoutesById
 }
@@ -298,9 +346,11 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiMeRoute: typeof ApiMeRoute
+  ApiNoteTagsRoute: typeof ApiNoteTagsRouteWithChildren
   ApiPagesStoreRoute: typeof ApiPagesStoreRoute
   ApiSearchRoute: typeof ApiSearchRoute
   ApiStoryboardRoute: typeof ApiStoryboardRoute
+  ApiTagsRoute: typeof ApiTagsRouteWithChildren
   ApiTrashRoute: typeof ApiTrashRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   ApiAuthChangePasswordRoute: typeof ApiAuthChangePasswordRoute
@@ -360,6 +410,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/note-tags': {
+      id: '/api/note-tags'
+      path: '/api/note-tags'
+      fullPath: '/api/note-tags'
+      preLoaderRoute: typeof ApiNoteTagsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pages-store': {
       id: '/api/pages-store'
       path: '/api/pages-store'
@@ -379,6 +436,13 @@ declare module '@tanstack/react-router' {
       path: '/api/storyboard'
       fullPath: '/api/storyboard'
       preLoaderRoute: typeof ApiStoryboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/tags': {
+      id: '/api/tags'
+      path: '/api/tags'
+      fullPath: '/api/tags'
+      preLoaderRoute: typeof ApiTagsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/trash': {
@@ -465,6 +529,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMediaUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/note-tags/remove': {
+      id: '/api/note-tags/remove'
+      path: '/remove'
+      fullPath: '/api/note-tags/remove'
+      preLoaderRoute: typeof ApiNoteTagsRemoveRouteImport
+      parentRoute: typeof ApiNoteTagsRoute
+    }
+    '/api/tags/delete': {
+      id: '/api/tags/delete'
+      path: '/delete'
+      fullPath: '/api/tags/delete'
+      preLoaderRoute: typeof ApiTagsDeleteRouteImport
+      parentRoute: typeof ApiTagsRoute
+    }
     '/api/media/blob/$id': {
       id: '/api/media/blob/$id'
       path: '/api/media/blob/$id'
@@ -475,6 +553,29 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface ApiNoteTagsRouteChildren {
+  ApiNoteTagsRemoveRoute: typeof ApiNoteTagsRemoveRoute
+}
+
+const ApiNoteTagsRouteChildren: ApiNoteTagsRouteChildren = {
+  ApiNoteTagsRemoveRoute: ApiNoteTagsRemoveRoute,
+}
+
+const ApiNoteTagsRouteWithChildren = ApiNoteTagsRoute._addFileChildren(
+  ApiNoteTagsRouteChildren,
+)
+
+interface ApiTagsRouteChildren {
+  ApiTagsDeleteRoute: typeof ApiTagsDeleteRoute
+}
+
+const ApiTagsRouteChildren: ApiTagsRouteChildren = {
+  ApiTagsDeleteRoute: ApiTagsDeleteRoute,
+}
+
+const ApiTagsRouteWithChildren =
+  ApiTagsRoute._addFileChildren(ApiTagsRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BoardRoute: BoardRoute,
@@ -482,9 +583,11 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiMeRoute: ApiMeRoute,
+  ApiNoteTagsRoute: ApiNoteTagsRouteWithChildren,
   ApiPagesStoreRoute: ApiPagesStoreRoute,
   ApiSearchRoute: ApiSearchRoute,
   ApiStoryboardRoute: ApiStoryboardRoute,
+  ApiTagsRoute: ApiTagsRouteWithChildren,
   ApiTrashRoute: ApiTrashRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   ApiAuthChangePasswordRoute: ApiAuthChangePasswordRoute,

@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 89 / 101 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 94 / 101 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -55,22 +55,22 @@
 - [x] Floating dock (Messages/Drive/YouTube/Calendar/Contacts) on every signed-in page — dashboard views and the board (raised above the board bottom bar, visible on mobile board too); active-app dot follows the current view and `?page=` is preserved across jumps, including direct loads/refreshes
 - [x] Graceful states: loading / signed-out / unconfigured / error
 
-## Sync, security & data safety — 10/12
+## Sync, security & data safety — 11/12
 
 - [x] Durable pending snapshot per account (localStorage): survives reload before sync
 - [x] Offline restore + pending-over-server merge on load; cleared only after successful sync
 - [x] Online/offline status messages + auto-resync when pending changes exist
 - [x] Origin check, body/media/text/note caps on the API (pre-existing, retained)
 - [x] Owner-only RLS on notes/media (pre-existing schema)
-- [ ] Per-note version conflict handling (needs schema `version` field)
+- [x] Per-note version conflict handling — every note carries a `version` (SQLite mode today; Supabase adds the column with Phase 1): saves echo the version last seen, a stale base version is skipped server-side and reported in a `conflicts` array instead of overwriting, and the saving client adopts the newer server copy with a notice (board status line / dashboard banner)
 - [ ] Full backup + restore tested against real Supabase (export + import built & browser-verified with mocked API; real restore pending staging env)
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
-- [x] SQLite fallback DB — when Supabase env is absent (or `SCYLLA_DB_MODE=sqlite`), the whole API runs on a local SQLite file (`node:sqlite`, `SCYLLA_SQLITE_PATH`, default `./data/scylla.sqlite3`): users/sessions/notes/media tables mirroring the Supabase schema, PBKDF2 password hashing, server-side sessions; notes/search/trash/pages-store/media uploads (files under `SCYLLA_MEDIA_DIR`) all work with zero Supabase config. Supabase remains primary when configured; the fallback is dormant in the Cloudflare build
+- [x] SQLite fallback DB — when Supabase env is absent (or `SCYLLA_DB_MODE=sqlite`), the whole API runs on a local SQLite file (`node:sqlite`, `SCYLLA_SQLITE_PATH`, default `./data/scylla.sqlite3`): users/sessions/notes/media tables mirroring the Supabase schema, PBKDF2 password hashing, server-side sessions; notes/search/trash/pages-store/media uploads (files under `SCYLLA_MEDIA_DIR`) all work with zero Supabase config. Verified end-to-end with no Supabase anywhere: a 19-case browser sweep (auth, board, compose, quick capture, kanban, uploads, backup export/import, journal, flashcards, contacts, pages, search, archive, calendar) plus an 11-case feature pass. Supabase remains primary when configured; the fallback is dormant in the Cloudflare build
 - [x] Login page protecting everything — `/login` (sign in / create account, glassmorphism over the Bigogwe photo) in both DB modes; the dashboard redirects signed-out visitors to `/login?next=…`, the board keypad accepts password-only login (single-account shortcut), a Log out button sits in the shell's Private workspace card, and every `/api/*` endpoint requires a valid session (401 otherwise). Email password-reset is Supabase-mode only
 - [x] Account & security page (`/dashboard?view=account`, linked from the Private workspace card) — change password while signed in in both DB modes (current password verified first; SQLite mode also signs out all other sessions), plus active-session list with revoke/sign-out in SQLite mode (Supabase mode shows an explanatory note)
 
-## Views & organization (schema/phase-gated) — 14/17
+## Views & organization (schema/phase-gated) — 16/17
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
@@ -81,25 +81,25 @@
 - [x] Mind-map view from #hashtags (SVG graph)
 - [ ] Multi-board / folders / categories (needs schema boards)
 - [x] Hashtag labels (#tag in text: board tag select + dashboard sidebar, with counts)
-- [ ] Tags + note_tags tables/UI (needs schema)
+- [x] Tags + note_tags tables/UI — real `tags`/`note_tags` tables in SQLite mode (`/api/tags`, `/api/note-tags` assign/remove, `/api/tags/delete`; Supabase mode returns an honest 501 until the Phase 1 tables land): assign/remove tags in the reading view, filter the dashboard from the sidebar **Tags** section with per-tag counts; proper tags sit beside the legacy #hashtag labels
 - [x] Pin / favourite / star — ★ text convention: sidebar **Important** filter + count, ☆/★ toggle in the reading view, amber ★ badge on rows (works without the Phase 1 schema)
 - [x] Sidebar dropdown sections — **Library** and **Labels** collapse/expand with a chevron; Board links (Freeform board, Trash) stay visible
 - [x] Sidebar **Pages** menu — collapsible dropdown linking every page (All pages, Main, …) with per-page sticky counts; selecting a page sets `?page=` (preserved across dock jumps and views), **+ New page** creates and opens a page; URL/localStorage reads moved to mount effects so there is no hydration mismatch
 - [x] Board pages sync across devices — pages + assignments (+ embedded `updatedAt`) stored server-side via `/api/pages-store` (hidden notes row, excluded from sticky lists/search/trash); dashboard and board reconcile last-write-wins on load and push on change (debounced), localStorage remains the offline/instant copy
-- [ ] Note title & version fields wired
+- [x] Note title & version fields wired — explicit `title` (reading-view editor; overrides the first-line derivation everywhere) and `version` on the note model in SQLite mode, threaded through the board sync payload, dashboard payloads and both API serializers; Supabase mode ignores them until the Phase 1 columns land
 - [x] Archives — `archived:` marker line on the sticky (text convention, no schema): archived stickies leave the dashboard lists/search/counts, Today brief, hashtag labels and every board view (freeform/Kanban/List/Timeline/Grid/Calendar via `filterNotes`), keeping pages/tags/media intact; archive from the reading view or the board toolbar (🗄, undo-tracked), restore/delete from the dashboard's Library → Archived section (counted, chip on rows)
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
 
-## Tasks, search, documents, graph & AI — 8/12
+## Tasks, search, documents, graph & AI — 10/12
 
 - [x] Tasks-lite: Add Task button, ☐/☑ stickies, dashboard Tasks filter + toggle, 📅 due dates (full tasks table awaits schema)
 - [x] Reminders/notifications (due-date surfacing built; push notifications pending)
 - [x] Recurring tasks + Today brief — write `every week`, `every 2 weeks`, `weekly`, or `every Mon/Wed/Fri` in a ☐ task sticky; completing it on the dashboard — or by checking it off in its freeform textarea on the board — spawns the next open occurrence with the due date advanced (beside the completed sticky, same page; month-end clamped, missed occurrences skipped when completing late, page assignment copied). Dashboard rows show Due today / Overdue / Due MM-DD badges and a repeat icon; the reading view shows the recurrence + next date. The **Today brief** at the top of the dashboard lists overdue tasks, due-today tasks, stickies dated today, coming-up tasks (next 7 days), and one random ★ important sticky ("Another one" reshuffles it); opt-in browser notifications (`scylla_notify`, once per overdue/due-today state per day) plus an app badge (overdue + due today) keep it visible when the tab is closed. Recurrence helpers are mirrored on the board (`public/storyboard-text-tools.js`), including `recurrenceSpawnForCompletion` used by the board spawner (`public/storyboard-recurrence.js`)
 - [x] Client-side instant search (board Ctrl+K + dashboard top search)
 - [x] Server search endpoint `GET /api/search` (owner-scoped, tested); instant client search remains primary
-- [ ] OCR for images/documents (Phase 3) — automatic OCR still pending; manual/dictated text indexing shipped (see below)
+- [x] OCR for images (Phase 3) — on-device Tesseract.js (lazy-loaded from CDN on first use, nothing bundled) reads the words in a screenshot/photo sticky from the reading view; the result drops into the searchable `text in image:` editor (review, then save). In-document OCR still pending
 - [x] Searchable voice notes & screenshots — a `transcript:` block (voice) or `text in image:` block (screenshot/photo) saved on the sticky makes its spoken/shown words match dashboard search, board Ctrl+K and server search; reading view edits it with optional Web Speech dictation (typed/pasted fallback), titles/snippets strip the block, rows carry a 🔎 chip, and recurrence/due parsing ignores transcript words
-- [ ] PDF/document viewer + annotations on documents (Phase 3)
+- [x] PDF viewer + annotations (Phase 3) — Drive stickies now carry their mime in the marker (`drive-file:<id>:<category>:<mime>`); opening a PDF sticky renders it inline (embed, with an Open/download button) and 📝 annotations typed below are saved on the sticky and listed under the document. Other document types still open/download externally
 - [x] Knowledge-graph-lite: hashtag mind map on the board (full graph needs link fields)
 - [ ] Story-Board AI assistant — panel present, disabled (Phase 4: cited sources + confirmation)
 - [x] Journal / memory archive — dedicated Journal page (`/dashboard?view=journal`, in the dock + Apps sidebar): one dated entry per day saved as a `📔 Journal — YYYY-MM-DD` + `journal:` marker sticky (prompts seeded; edits update the same sticky), entries from the board's 📔 Journal template recognised too, month-by-month memory archive, and an "On this day" resurfacing strip for same-day entries from earlier years
@@ -125,7 +125,7 @@
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 182/182 pass (18 files)
+- [x] Tests: 189/189 pass (18 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`

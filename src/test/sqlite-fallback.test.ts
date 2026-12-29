@@ -216,6 +216,33 @@ describe('SQLite fallback API', () => {
   });
 });
 
+function asRecord(value: unknown): Record<string, unknown> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {};
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) out[key] = entry;
+  return out;
+}
+
+function notesOf(body: Record<string, unknown>): Record<string, unknown>[] {
+  const value = body['notes'];
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item) => {
+    const row = asRecord(item);
+    return row['client_key'] ? [row] : [];
+  });
+}
+
+async function postNotes(
+  cookie: string,
+  notes: unknown[],
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  const response = await storyboardApi(
+    req('/api/storyboard', { method: 'POST', body: { notes, deleted: [] }, cookie }),
+  );
+  const parsed: unknown = await response.json();
+  return { status: response.status, body: asRecord(parsed) };
+}
+
 function sessionsOf(payload: unknown): { id: string; current: boolean }[] {
   const raw = recordField(payload, 'sessions');
   if (!Array.isArray(raw)) return [];
@@ -295,5 +322,95 @@ describe('SQLite account security', () => {
     expect(revokeSelf.status).toBe(200);
     expect(revokeSelf.headers.get('set-cookie') ?? '').toContain('Max-Age=0');
     expect((await storyboardApi(req('/api/me', { cookie: cookieA }))).status).toBe(401);
+  });
+});
+
+describe('SQLite titles, versions, tags and conflicts', () => {
+  const baseNote = { client_key: 'k-ver-1', text: 'versioned note', x: 5, y: 6, w: 220, color: '#ffe9a8' };
+
+  it('stores an explicit title and bumps the version on each save', async () => {
+    const cookie = await signup(uniqEmail('titles'));
+    const first = await postNotes(cookie, [{ ...baseNote, title: 'Trip budget', version: 0 }]);
+    expect(first.status).toBe(200);
+    expect(first.body['conflicts']).toBeUndefined();
+    const firstNote = notesOf(first.body).find((n) => n['client_key'] === 'k-ver-1');
+    expect(firstNote?.['title']).toBe('Trip budget');
+    expect(firstNote?.['version']).toBe(1);
+
+    const second = await postNotes(cookie, [{ ...baseNote, text: 'edited', title: 'Trip budget v2', version: 1 }]);
+    const secondNote = notesOf(second.body).find((n) => n['client_key'] === 'k-ver-1');
+    expect(secondNote?.['text']).toBe('edited');
+    expect(secondNote?.['title']).toBe('Trip budget v2');
+    expect(secondNote?.['version']).toBe(2);
+  });
+
+  it('skips a stale overwrite and reports the conflict instead of clobbering', async () => {
+    const cookie = await signup(uniqEmail('conflict'));
+    await postNotes(cookie, [{ ...baseNote, text: 'from device A', version: 0 }]);
+    const fresh = await postNotes(cookie, [{ ...baseNote, text: 'from device B', version: 1 }]);
+    expect(notesOf(fresh.body).find((n) => n['client_key'] === 'k-ver-1')?.['version']).toBe(2);
+
+    // Device A retries with its stale base version (1): must not overwrite.
+    const stale = await postNotes(cookie, [{ ...baseNote, text: 'stale overwrite', version: 1 }]);
+    expect(stale.body['conflicts']).toEqual(['k-ver-1']);
+    const kept = notesOf(stale.body).find((n) => n['client_key'] === 'k-ver-1');
+    expect(kept?.['text']).toBe('from device B');
+    expect(kept?.['version']).toBe(2);
+  });
+
+  it('assigns, lists and removes proper tags', async () => {
+    const cookie = await signup(uniqEmail('tags'));
+    await postNotes(cookie, [{ ...baseNote, client_key: 'k-tag-1', version: 0 }]);
+
+    const created = await storyboardApi(
+      req('/api/tags', { method: 'POST', body: { name: 'Finance' }, cookie }),
+    );
+    expect(created.status).toBe(200);
+    const createdParsed: unknown = await created.json();
+    const createdTag = asRecord(asRecord(createdParsed)['tag']);
+    const tagId = Number(createdTag['id']);
+    expect(tagId).toBeGreaterThan(0);
+
+    const assigned = await storyboardApi(
+      req('/api/note-tags', { method: 'POST', body: { client_key: 'k-tag-1', tag: 'Finance' }, cookie }),
+    );
+    expect(assigned.status).toBe(200);
+
+    const board = await storyboardApi(req('/api/storyboard', { cookie }));
+    const boardParsed: unknown = await board.json();
+    const boardBody = asRecord(boardParsed);
+    const note = notesOf(boardBody).find((n) => n['client_key'] === 'k-tag-1');
+    expect(note?.['tags']).toEqual(['Finance']);
+
+    const listed = await storyboardApi(req('/api/tags', { cookie }));
+    const listedParsed: unknown = await listed.json();
+    const listedTags = asRecord(listedParsed)['tags'];
+    const listedRows = Array.isArray(listedTags) ? listedTags.map((item) => asRecord(item)) : [];
+    expect(listedRows).toContainEqual({ id: tagId, name: 'Finance', count: 1 });
+
+    const removed = await storyboardApi(
+      req('/api/note-tags/remove', { method: 'POST', body: { client_key: 'k-tag-1', tag: 'finance' }, cookie }),
+    );
+    expect(removed.status).toBe(200);
+    const after = await storyboardApi(req('/api/storyboard', { cookie }));
+    const afterParsed: unknown = await after.json();
+    const afterBody = asRecord(afterParsed);
+    expect(notesOf(afterBody).find((n) => n['client_key'] === 'k-tag-1')?.['tags']).toEqual([]);
+
+    const deletedTag = await storyboardApi(
+      req('/api/tags/delete', { method: 'POST', body: { id: tagId }, cookie }),
+    );
+    expect(deletedTag.status).toBe(200);
+    const gone = await storyboardApi(
+      req('/api/tags/delete', { method: 'POST', body: { id: tagId }, cookie }),
+    );
+    expect(gone.status).toBe(404);
+  });
+
+  it('rejects tag writes without a session', async () => {
+    const response = await storyboardApi(
+      req('/api/note-tags', { method: 'POST', body: { client_key: 'k-tag-1', tag: 'Finance' } }),
+    );
+    expect(response.status).toBe(401);
   });
 });

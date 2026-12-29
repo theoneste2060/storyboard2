@@ -24,6 +24,10 @@ export type NoteRow = {
   drawing_media_id: number | null
   audio_media_id: number | null
   deleted?: boolean
+  /** SQLite-fallback extras (absent in Supabase mode until Phase 1 schema). */
+  title?: string
+  version?: number
+  tags?: string[]
 }
 
 const NOTE_COLUMNS =
@@ -71,6 +75,11 @@ export function serializeNote(row: NoteRow) {
     audio_url: url(row.audio_media_id),
     deleted: Boolean(row.deleted),
     z: row.id,
+    // Title/version/tags ride along only when the backend provides them
+    // (SQLite fallback today; Supabase after the Phase 1 schema lands).
+    ...(row.title !== undefined ? { title: row.title } : {}),
+    ...(row.version !== undefined ? { version: row.version } : {}),
+    ...(row.tags !== undefined ? { tags: row.tags } : {}),
   }
 }
 

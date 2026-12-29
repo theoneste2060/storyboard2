@@ -27,10 +27,13 @@ import {
   sessionTokenHash,
   setUserPassword,
   upsertNotes,
+  upsertNotesWithVersions,
   verifyUser,
   verifyUserPasswordById,
+  type SqliteNoteUpsert,
   type SqliteUser,
 } from './sqlite-store.server';
+import { assignTag, deleteTag, getOrCreateTagId, listTags, unassignTag } from './sqlite-tags.server';
 
 const SESSION_COOKIE = 'scylla_session';
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -252,13 +255,14 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
         }
         const row = normalizeNote({ client_key: PAGES_STORE_CLIENT_KEY, text: raw }, user.id, new Set<number>());
         if (!row) return json({ error: 'Bad pages store' }, 400);
-        await upsertNotes([row]);
+        await upsertNotes([{ ...row, title: '' }]);
         return json({ data: 1, store: raw });
       }
       const rows = await listNotes(user.id, false);
       const stored = rows.find((r) => r.client_key === PAGES_STORE_CLIENT_KEY);
       return json({ data: 1, store: stored ? stored.text : null });
     }
+    let storyboardConflicts: string[] | null = null;
     if (url.pathname === '/api/storyboard') {
       if (request.method === 'POST') {
         const input = Array.isArray(body['notes']) ? body['notes'].slice(0, 1000) : [];
@@ -273,14 +277,52 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
         });
         const owned = await ownedMediaIds(user.id, referenced);
         if (deleted.length) await markNotesDeleted(user.id, deleted);
-        const rows = input.flatMap((item: unknown) => {
+        const rows: SqliteNoteUpsert[] = input.flatMap((item: unknown) => {
           const row = normalizeNote(item, user.id, owned);
-          return row ? [row] : [];
+          if (!row) return [];
+          const rawTitle = item && typeof item === 'object' ? Reflect.get(item, 'title') : undefined;
+          return [{ ...row, title: typeof rawTitle === 'string' ? rawTitle.slice(0, 200) : '' }];
         });
-        await upsertNotes(rows);
+        // Optimistic concurrency: clients echo the version they last saw;
+        // a stale base version means another device saved first — skip the
+        // overwrite and report the conflict with the server-truth response.
+        const baseVersions = new Map<string, number>();
+        for (const item of input) {
+          if (!item || typeof item !== 'object') continue;
+          const key = Reflect.get(item, 'client_key');
+          const ver = Number(Reflect.get(item, 'version'));
+          if (typeof key === 'string' && Number.isFinite(ver) && ver > 0) baseVersions.set(key, Math.floor(ver));
+        }
+        storyboardConflicts = await upsertNotesWithVersions(rows, baseVersions);
       }
       const rows = (await listNotes(user.id, false)).filter((r) => r.client_key !== PAGES_STORE_CLIENT_KEY);
-      return json({ data: 1, notes: rows.map(serializeNote) });
+      const serialized = rows.map(serializeNote);
+      return storyboardConflicts && storyboardConflicts.length > 0
+        ? json({ data: 1, notes: serialized, conflicts: storyboardConflicts })
+        : json({ data: 1, notes: serialized });
+    }
+    if (url.pathname === '/api/tags') {
+      if (request.method === 'POST') {
+        const name = typeof body['name'] === 'string' ? body['name'].trim().slice(0, 40) : '';
+        if (!name) return json({ error: 'Enter a tag name.' }, 400);
+        const id = await getOrCreateTagId(user.id, name);
+        return json({ data: 1, tag: { id, name } });
+      }
+      return json({ data: 1, tags: await listTags(user.id) });
+    }
+    if (url.pathname === '/api/tags/delete') {
+      const id = Number(body['id']);
+      if (!Number.isInteger(id) || id <= 0) return json({ error: 'Bad tag id' }, 400);
+      const removed = await deleteTag(user.id, id);
+      return removed ? json({ data: 1 }) : json({ error: 'Tag not found' }, 404);
+    }
+    if (url.pathname === '/api/note-tags' || url.pathname === '/api/note-tags/remove') {
+      const clientKey = typeof body['client_key'] === 'string' ? body['client_key'].slice(0, 100) : '';
+      const name = typeof body['tag'] === 'string' ? body['tag'].trim().slice(0, 40) : '';
+      if (!clientKey || !name) return json({ error: 'Bad tag assignment' }, 400);
+      if (url.pathname.endsWith('/remove')) await unassignTag(user.id, clientKey, name);
+      else await assignTag(user.id, clientKey, name);
+      return json({ data: 1 });
     }
     if (url.pathname === '/api/media/upload') {
       const kind = body['kind'] === 'audio' ? 'audio' : body['kind'] === 'drawing' ? 'drawing' : body['kind'] === 'video' ? 'video' : body['kind'] === 'file' ? 'file' : 'photo';

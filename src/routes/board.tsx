@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import markup from "@/lib/storyboard-markup.html?raw";
 import { createFileRoute } from "@tanstack/react-router";
-import { AppDock } from "@/components/layout/app-shell";
+import { AppDock } from "@/components/layout/app-dock";
 import { QuickCapture } from "@/components/layout/quick-capture";
 export const Route = createFileRoute("/board")({
   head: () => ({ meta: [

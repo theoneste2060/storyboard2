@@ -8,6 +8,9 @@
  */
 
 import { stripMediaTextBlock } from "./media-text";
+import { driveFileText, parseDriveFileRef, type DriveFileCategory, type DriveFileRef } from "./dashboard-drive";
+
+export { driveFileText, parseDriveFileRef, type DriveFileCategory, type DriveFileRef };
 
 export {
   hasMediaText,
@@ -38,6 +41,11 @@ export type BoardNoteLike = {
   x?: number | null;
   y?: number | null;
   w?: number | null;
+  /** Explicit title / optimistic-concurrency version / proper tags (SQLite
+   * fallback provides them; absent in Supabase mode until Phase 1 schema). */
+  title?: string;
+  version?: number;
+  tags?: string[];
 };
 
 export type BoardSummary = {
@@ -81,6 +89,8 @@ function firstTextLine(text: string): string {
 
 /** Display title for a note: first meaningful line, else an attachment-aware fallback. */
 export function noteTitle(note: BoardNoteLike): string {
+  const explicit = (note.title ?? "").trim();
+  if (explicit) return explicit.length > 80 ? `${explicit.slice(0, 79)}…` : explicit;
   const line = firstTextLine(stripArchivedMarker(stripMediaTextBlock(note.text ?? ""))).replace(/^★\s*/, "");
   if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line;
   if (note.image_url || note.image_media_id) return "Image sticky";
@@ -231,6 +241,18 @@ export function extractHashtags(notes: BoardNoteLike[]): { tag: string; count: n
     .toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
 }
 
+/** Proper-tag counts (SQLite mode) from loaded notes' `tags` lists. */
+export function tagCounts(notes: BoardNoteLike[]): { name: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const note of notes) {
+    if (isArchivedNote(note)) continue;
+    for (const name of new Set(note.tags ?? [])) counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
 /** Reads a field off an unknown JSON body without unsafe type assertions. */
 export function recordField(value: unknown, key: string): unknown {
   return value !== null && typeof value === "object" && key in value
@@ -262,6 +284,10 @@ export function noteToPayload(note: BoardNoteLike, clientKey: string) {
     image_media_id: note.image_media_id ?? null,
     drawing_media_id: note.drawing_media_id ?? null,
     audio_media_id: note.audio_media_id ?? null,
+    // Carried so SQLite-mode title/version survive dashboard edits; the
+    // Supabase normalizer ignores unknown fields until the Phase 1 schema.
+    title: note.title ?? "",
+    version: note.version ?? 0,
   };
 }
 
@@ -681,28 +707,6 @@ export function watchTitle(note: BoardNoteLike): string {
  * reference line `drive-file:<mediaId>:<category>` under the file name;
  * `/api/media/<id>` serves the bytes. */
 
-export type DriveFileCategory = "image" | "audio" | "video" | "document" | "archive" | "other";
-
-export type DriveFileRef = { id: number; category: DriveFileCategory; url: string };
-
-const DRIVE_CATEGORIES: readonly DriveFileCategory[] = ["image", "audio", "video", "document", "archive", "other"];
-
-function isDriveCategory(value: string): value is DriveFileCategory {
-  return DRIVE_CATEGORIES.some((category) => category === value);
-}
-
-export function parseDriveFileRef(text?: string | null): DriveFileRef | null {
-  const match = (text ?? "").match(/drive-file:(\d+):([a-z]+)/i);
-  if (!match)
-    return null;
-  const rawCategory = (match[2] ?? "").toLowerCase();
-  const category: DriveFileCategory = isDriveCategory(rawCategory) ? rawCategory : "other";
-  return { id: Number(match[1]), category, url: `/api/media/${match[1]}` };
-}
-
-export function driveFileText(filename: string, mediaId: number, category: DriveFileCategory): string {
-  return `${filename}\ndrive-file:${mediaId}:${category}`;
-}
 
 export type UploadClassification = {
   uploadKind: "photo" | "audio" | "video" | "file";

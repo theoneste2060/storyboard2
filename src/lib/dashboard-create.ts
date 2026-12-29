@@ -116,6 +116,66 @@ export async function saveNoteMediaText(
   });
 }
 
+/** Save an explicit note title (SQLite-mode field; shown over the derived one). */
+export async function saveNoteTitle(
+  deps: {
+    postBoard: DashboardCreateDeps["postBoard"];
+    setBusy: (busy: boolean) => void;
+    setNotice: (notice: string | null) => void;
+  },
+  note: BoardNoteLike,
+  title: string,
+): Promise<boolean> {
+  deps.setBusy(true);
+  deps.setNotice(null);
+  const updated = { ...noteToPayload(note, note.client_key), title: title.trim().slice(0, 200) };
+  const ok = await deps.postBoard({ notes: [updated], deleted: [] });
+  deps.setBusy(false);
+  deps.setNotice(ok ? "Title saved." : "Could not save the title. Try again from the board.");
+  return ok;
+}
+
+/** Append a 📝 annotation line to the sticky text (PDF/document notes). */
+export async function appendNoteAnnotation(
+  deps: {
+    postBoard: DashboardCreateDeps["postBoard"];
+    setBusy: (busy: boolean) => void;
+    setNotice: (notice: string | null) => void;
+  },
+  note: BoardNoteLike,
+  text: string,
+): Promise<boolean> {
+  const clean = text.trim().slice(0, 500);
+  if (!clean) return false;
+  return toggleNoteText(deps, note, (t) => `${t.replace(/\s+$/, "")}\n📝 ${clean}`, {
+    done: "Annotation added.",
+    fail: "Could not add the annotation. Try again.",
+  });
+}
+
+async function postTag(path: string, body: { client_key: string; tag: string }): Promise<boolean> {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Proper-tag assignment (SQLite mode today; Phase 1 schema in Supabase mode). */
+export async function assignTagToNote(clientKey: string, tag: string): Promise<boolean> {
+  return postTag("/api/note-tags", { client_key: clientKey, tag });
+}
+
+export async function removeTagFromNote(clientKey: string, tag: string): Promise<boolean> {
+  return postTag("/api/note-tags/remove", { client_key: clientKey, tag });
+}
+
 /**
  * When a recurring task is completed, spawn its next occurrence as a fresh
  * ☐ sticky (due advanced, same page assignment when known) and say so.
@@ -262,7 +322,7 @@ export async function uploadFilesToBoard(
           ? await createDashboardSticky(deps, file.name, { audio_media_id: mediaId })
           : await createDashboardSticky(
               deps,
-              driveFileText(file.name, mediaId, classification.category),
+              driveFileText(file.name, mediaId, classification.category, file.type || fallbackMimeForName(file.name)),
             );
     if (key)
       saved += 1;

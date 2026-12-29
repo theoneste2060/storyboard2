@@ -26,6 +26,9 @@ import {
 
   buildQuickCaptureNote,
   extractHashtags,
+  driveFileText,
+  parseDriveFileRef,
+  tagCounts,
   greetingForHour,
   localDateString,
   noteSnippet,
@@ -509,5 +512,48 @@ describe("archived stickies", () => {
     expect(archivedNotes(list).map((n) => n.client_key)).toEqual(["b"]);
     expect(summarizeNotes(list).total).toBe(2);
     expect(summarizeNotes(list).withImage).toBe(1);
+  });
+});
+
+describe("explicit titles, proper tags and PDF drive markers", () => {
+  it("prefers an explicit title over the first text line", () => {
+    const note: BoardNoteLike = { client_key: "n", title: "  Budget 2026  ", text: "first line\nsecond" };
+    expect(noteTitle(note)).toBe("Budget 2026");
+    const blank: BoardNoteLike = { client_key: "n", title: "   ", text: "first line\nsecond" };
+    expect(noteTitle(blank)).toBe("first line");
+  });
+
+  it("counts proper tags across active notes only", () => {
+    const list: BoardNoteLike[] = [
+      { client_key: "a", text: "one", tags: ["Finance", "Work"] },
+      { client_key: "b", text: "two", tags: ["Finance"] },
+      { client_key: "c", text: "three\n\narchived:", tags: ["Finance"] },
+    ];
+    expect(tagCounts(list)).toEqual([
+      { name: "Finance", count: 2 },
+      { name: "Work", count: 1 },
+    ]);
+  });
+
+  it("round-trips the PDF mime through the drive marker", () => {
+    const text = driveFileText("report.pdf", 42, "document", "application/pdf");
+    expect(text).toBe("report.pdf\ndrive-file:42:document:application/pdf");
+    expect(parseDriveFileRef(text)).toEqual({
+      id: 42,
+      category: "document",
+      url: "/api/media/42",
+      mime: "application/pdf",
+    });
+    // Legacy markers without a mime still parse (no mime key).
+    expect(parseDriveFileRef("old.txt\ndrive-file:7:document")).toEqual({
+      id: 7,
+      category: "document",
+      url: "/api/media/7",
+    });
+    // Mimes are sanitized: parameters and junk never reach the marker.
+    expect(driveFileText("a.pdf", 1, "document", "application/pdf; charset=binary")).toContain(
+      "drive-file:1:document:application/pdf",
+    );
+    expect(driveFileText("a.pdf", 1, "document", "not a mime!!")).toBe("a.pdf\ndrive-file:1:document");
   });
 });

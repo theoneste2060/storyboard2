@@ -340,7 +340,7 @@ function addNote(extra) {
     const x = 60 + ((notes.length * 36) % 900), y = 70 + ((notes.length * 44) % 520);
     const n = Object.assign({ client_key: uid(), x: x, y: y, color: PALETTE[notes.length % PALETTE.length], text: "", w: 232, align: "center", valign: "top", date: creationDate(), date_show: true, locked: false,
         image_media_id: null, drawing_media_id: null, audio_media_id: null, image_url: null, drawing_url: null, audio_url: null,
-        image_data: null, drawing_data: null, audio_data: null, audio_mime: null, z: notes.length + 2 }, extra || {});
+        image_data: null, drawing_data: null, audio_data: null, audio_mime: null, z: notes.length + 2, title: "", version: 0, tags: [] }, extra || {});
     if (extra && extra.x != null) { n.x = extra.x; n.y = extra.y; }
     notes.push(n);
     if (boardChrome && boardChrome.assignNewNote) boardChrome.assignNewNote(n.client_key);
@@ -401,6 +401,9 @@ function loadBoard() {
         return null;
     });
 }
+function boardConflictNotice(count) {
+    setStatus("● Conflict: " + count + " sticky changed elsewhere — the newer saved version was kept.", true);
+}
 function scheduleSync() { editRevision++; pendingStore.markDirty(); saveLocal(); setStatus("● Saving locally…"); clearTimeout(syncTimer); syncTimer = setTimeout(function () { return syncNow(); }, 900); }
 function absUrl(u) { if (!u)
     return u; return u.indexOf("http") == 0 ? u : (apiBase() + u); }
@@ -447,7 +450,8 @@ function syncNow() {
         const payload = { deleted: deleted.slice(), notes: notes.map(function (n) {
                 return { client_key: n.client_key, x: n.x, y: n.y, color: n.color, text: n.text,
                     w: n.w || 232, align: n.align || "left", valign: n.valign || "top", date: n.date || null, date_show: !!n.date_show, locked: !!n.locked,
-                    image_media_id: n.image_media_id, drawing_media_id: n.drawing_media_id, audio_media_id: n.audio_media_id };
+                    image_media_id: n.image_media_id, drawing_media_id: n.drawing_media_id, audio_media_id: n.audio_media_id,
+                    title: n.title || "", version: n.version || 0 };
             }) };
         return fetch(base + "/api/storyboard", fetchOpts(payload));
     }).then(function (r) {
@@ -456,6 +460,10 @@ function syncNow() {
         return safeJson(r, base);
     }).then(function (j) {
         if (revision !== editRevision) return null;
+        // Stale saves were skipped server-side (optimistic concurrency);
+        // the response below carries the newer server versions, so the
+        // board adopts them — the user sees the kept-newest content.
+        if (j.conflicts && j.conflicts.length) boardConflictNotice(j.conflicts.length);
         const serverNotes = (j.notes || []).map(function (sn) {
             sn.image_url = absUrl(sn.image_url);
             sn.drawing_url = absUrl(sn.drawing_url);

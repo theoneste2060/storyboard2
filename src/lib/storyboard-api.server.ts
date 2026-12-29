@@ -145,6 +145,12 @@ export async function storyboardApi(request: Request): Promise<Response> {
       if (error) throw error
       return json({ data: 1, store: data && typeof data.text === 'string' ? data.text : null })
     }
+    if (url.pathname === '/api/tags' || url.pathname === '/api/tags/delete' || url.pathname === '/api/note-tags' || url.pathname === '/api/note-tags/remove') {
+      // Proper tags live in the Phase 1 schema (tags/note_tags) in Supabase
+      // mode; the SQLite fallback implements them today.
+      if (url.pathname === '/api/tags' && request.method === 'GET') return json({ data: 1, tags: [], storage: 'supabase' });
+      return json({ error: 'Tags are only available in local (SQLite) mode until the Phase 1 schema is applied.' }, 501);
+    }
     if (url.pathname === '/api/storyboard') {
       if (request.method === 'POST') {
         const input = Array.isArray(body['notes']) ? body['notes'].slice(0, 1000) : [];

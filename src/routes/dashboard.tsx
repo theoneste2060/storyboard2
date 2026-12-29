@@ -21,6 +21,10 @@ import {
   saveJournalEntry,
   saveVerseToBoard,
   saveNoteMediaText,
+  saveNoteTitle,
+  appendNoteAnnotation,
+  assignTagToNote,
+  removeTagFromNote,
   uploadFilesToBoard,
   uploadScyllaFile,
   uploadScreenshotsToBoard,
@@ -53,6 +57,7 @@ import {
   recordField,
   searchNotes,
   summarizeNotes,
+  tagCounts,
   toggleArchivedText,
   toggleImportantText,
   toggleTaskText,
@@ -92,6 +97,7 @@ function Dashboard() {
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>("all");
   const [importantOnly, setImportantOnly] = useState(false);
   const [archivedOnly, setArchivedOnly] = useState(false);
+  const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("newest");
   const [page, setPage] = useState(0);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
@@ -207,6 +213,10 @@ function Dashboard() {
       if (!response.ok) return false;
       const saved = recordField(payload, "notes");
       if (isNoteArray(saved)) setNotes(saved);
+      const conflicts = recordField(payload, "conflicts");
+      if (Array.isArray(conflicts) && conflicts.length > 0) {
+        setNotice("Kept the newer saved version of a sticky edited elsewhere — your board now shows the latest.");
+      }
       return true;
     } catch {
       return false;
@@ -366,6 +376,7 @@ function Dashboard() {
   const searched = query.trim() ? searchNotes(visibleNotes, query) : visibleNotes;
   const filtered = searched.filter((note) => {
     if (archivedOnly ? !isArchivedNote(note) : isArchivedNote(note)) return false;
+    if (selectedTag && !(note.tags ?? []).includes(selectedTag)) return false;
     if (importantOnly && !isImportantNote(note)) return false;
     if (tab === "images" && !noteHasImage(note)) return false;
     if (mediaFilter === "drawings" && !noteHasDrawing(note)) return false;
@@ -414,38 +425,15 @@ function Dashboard() {
   const upcoming = upcomingTaskNotes(liveNotes, localDateString(), 14);
 
   return (
-    <AppShell
-      active="dashboard"
-      activeFilter={activeFilter}
-      activeAppView={appView}
-      onQuickCapture={async (text, date) =>
-        busy || status !== "ready" ? false : submitComposeSticky({ ...createDeps(), setBusy, setNotice }, text, composeColor, date)}
-      searchValue={query}
-      onSearchChange={(value) => {
-        setQuery(value);
-        setPage(0);
-        setReadingKey(null);
-      }}
-      onCompose={() => setComposeOpen(true)}
-      onFilter={applyShellFilter}
-      noteCount={status === "ready" ? summary.total : undefined}
-      imageCount={summary.withImage}
-      taskCount={taskCount}
+    <AppShell active="dashboard" activeFilter={activeFilter} activeAppView={appView}
+      onQuickCapture={async (text, date) => busy || status !== "ready" ? false : submitComposeSticky({ ...createDeps(), setBusy, setNotice }, text, composeColor, date)}
+      searchValue={query} onSearchChange={(value) => { setQuery(value); setPage(0); setReadingKey(null); }}
+      onCompose={() => setComposeOpen(true)} onFilter={applyShellFilter}
+      noteCount={status === "ready" ? summary.total : undefined} imageCount={summary.withImage} taskCount={taskCount}
       importantCount={importantCount} archivedCount={notes.length - liveNotes.length}
-      hashtags={hashtags}
-      pages={pagesState.pages}
-      activePageId={validActivePageId}
-      pageCounts={pageCounts}
-      onSelectPage={selectBoardPage}
-      onNewPage={askNewPage}
-      onTag={(tag) => {
-        setQuery(tag);
-        setPage(0);
-        setReadingKey(null);
-      }}
-      trashCount={trashCount}
-      userLabel={email}
-    >
+      hashtags={hashtags} tags={tagCounts(liveNotes)} activeTag={selectedTag} onSelectTag={(tag) => { setSelectedTag(tag); setPage(0); setAppView(null); }}
+      pages={pagesState.pages} activePageId={validActivePageId} pageCounts={pageCounts} onSelectPage={selectBoardPage} onNewPage={askNewPage}
+      onTag={(tag) => { setQuery(tag); setPage(0); setReadingKey(null); }} trashCount={trashCount} userLabel={email}>
       <div className="px-3 py-4 sm:px-5">
         <StatusCards status={status} />
 
@@ -457,6 +445,10 @@ function Dashboard() {
             onToggleImportant={(note) => void toggleImportant(note)}
             onToggleArchived={(note) => void toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleArchivedText, { done: isArchivedNote(note) ? "Restored to your board." : "Archived \u2014 find it under Library \u2192 Archived.", fail: "Could not update. Try again from the board." })}
             onSaveMediaText={(kind, value) => void saveNoteMediaText({ postBoard, setBusy, setNotice }, reading, kind, value)}
+            onSaveTitle={(title) => void saveNoteTitle({ postBoard, setBusy, setNotice }, reading, title)}
+            onAddAnnotation={(text) => void appendNoteAnnotation({ postBoard, setBusy, setNotice }, reading, text)}
+            onAssignTag={(tag) => void assignTagToNote(reading.client_key, tag).then((ok) => { if (ok) setRefreshTick((t) => t + 1); else setNotice("Could not add that tag."); })}
+            onRemoveTag={(tag) => void removeTagFromNote(reading.client_key, tag).then((ok) => { if (ok) setRefreshTick((t) => t + 1); else setNotice("Could not remove that tag."); })}
           />
         )}
 
@@ -520,65 +512,25 @@ function Dashboard() {
 
         {status === "ready" && !reading && !appView && (
           <>
-            <OverviewBanner
-              bannerOpen={bannerOpen}
-              onToggleBanner={() => setBannerOpen((open) => !open)}
-              dateParts={dateParts}
-              namePart={namePart}
-              summary={summary}
-              upcoming={upcoming}
-              onRandom={openRandomSticky}
-            />
+            <OverviewBanner bannerOpen={bannerOpen} onToggleBanner={() => setBannerOpen((open) => !open)} dateParts={dateParts} namePart={namePart} summary={summary} upcoming={upcoming} onRandom={openRandomSticky} />
             <TodayBrief notes={liveNotes} today={localDateString()} onOpen={(note) => setReadingKey(note.client_key)} />
 
-            <InboxToolbar
-              allPageSelected={allPageSelected}
-              onTogglePageSelection={() => togglePageSelection()}
-              onRefresh={() => setRefreshTick((tick) => tick + 1)}
-              onRandom={openRandomSticky}
-              onScreenshotAsk={askScreenshot}
-              busy={busy}
-              screenshotInputRef={screenshotInputRef}
-              onScreenshotFiles={(files) => handleScreenshotUpload(files, screenshotCaptionRef.current)}
-              mediaFilter={mediaFilter}
-              onMediaFilter={(value) => {
-                if (isMediaFilter(value)) setMediaFilter(value);
-                setImportantOnly(false);
-                setPage(0);
-              }}
-              sortMode={sortMode}
-              onSortMode={(value) => {
-                if (isSortMode(value)) setSortMode(value);
-                setPage(0);
-              }}
-              selectedCount={selectedKeys.length}
-              onDeleteSelected={() => void deleteNotes(selectedKeys)}
-              rangeFrom={rangeFrom}
-              rangeTo={rangeTo}
-              sortedCount={sorted.length}
-              safePage={safePage}
-              totalPages={totalPages}
-              onFirstPage={() => setPage(0)}
-              onPrevPage={() => setPage((page) => Math.max(0, page - 1))}
-              onNextPage={() => setPage((page) => Math.min(totalPages - 1, page + 1))}
-              onLastPage={() => setPage(totalPages - 1)}
-            />
+            <InboxToolbar allPageSelected={allPageSelected} onTogglePageSelection={() => togglePageSelection()} onRefresh={() => setRefreshTick((tick) => tick + 1)} onRandom={openRandomSticky} onScreenshotAsk={askScreenshot} busy={busy}
+              screenshotInputRef={screenshotInputRef} onScreenshotFiles={(files) => handleScreenshotUpload(files, screenshotCaptionRef.current)}
+              mediaFilter={mediaFilter} onMediaFilter={(value) => { if (isMediaFilter(value)) setMediaFilter(value); setImportantOnly(false); setPage(0); }}
+              sortMode={sortMode} onSortMode={(value) => { if (isSortMode(value)) setSortMode(value); setPage(0); }}
+              selectedCount={selectedKeys.length} onDeleteSelected={() => void deleteNotes(selectedKeys)}
+              rangeFrom={rangeFrom} rangeTo={rangeTo} sortedCount={sorted.length} safePage={safePage} totalPages={totalPages}
+              onFirstPage={() => setPage(0)} onPrevPage={() => setPage((page) => Math.max(0, page - 1))}
+              onNextPage={() => setPage((page) => Math.min(totalPages - 1, page + 1))} onLastPage={() => setPage(totalPages - 1)} />
 
             {/* Category tabs — JMail Primary/Promotions analog */}
             <div className="mt-1 flex gap-6 border-b border-slate-200 px-1" role="tablist" aria-label="Sticky categories">
               <button
                 type="button"
                 role="tab"
-                aria-selected={tab === "all"}
-                onClick={() => {
-                  setTab("all");
-                  setImportantOnly(false);
-                  setPage(0);
-                }}
-                className={cn(
-                  "-mb-px flex items-center gap-2 border-b-[3px] px-1 pb-2.5 pt-3 text-sm font-medium",
-                  tab === "all" ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900",
-                )}
+                aria-selected={tab === "all"} onClick={() => { setTab("all"); setImportantOnly(false); setPage(0); }}
+                className={cn("-mb-px flex items-center gap-2 border-b-[3px] px-1 pb-2.5 pt-3 text-sm font-medium", tab === "all" ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900")}
               >
                 <Inbox className="size-4.5" aria-hidden="true" /> All stickies
                 <span className="text-xs font-normal text-slate-400">{summary.total} on your board</span>
@@ -586,16 +538,8 @@ function Dashboard() {
               <button
                 type="button"
                 role="tab"
-                aria-selected={tab === "images"}
-                onClick={() => {
-                  setTab("images");
-                  setImportantOnly(false);
-                  setPage(0);
-                }}
-                className={cn(
-                  "-mb-px flex items-center gap-2 border-b-[3px] px-1 pb-2.5 pt-3 text-sm font-medium",
-                  tab === "images" ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900",
-                )}
+                aria-selected={tab === "images"} onClick={() => { setTab("images"); setImportantOnly(false); setPage(0); }}
+                className={cn("-mb-px flex items-center gap-2 border-b-[3px] px-1 pb-2.5 pt-3 text-sm font-medium", tab === "images" ? "border-blue-600 text-blue-700" : "border-transparent text-slate-600 hover:text-slate-900")}
               >
                 <ImageIcon className="size-4.5" aria-hidden="true" /> With images
                 <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[11px] font-semibold text-white">
@@ -625,14 +569,7 @@ function Dashboard() {
                 </p>
               )}
               {pageItems.map((note) => (
-                <StickyRow
-                  key={note.client_key}
-                  note={note}
-                  selected={selectedKeys.includes(note.client_key)}
-                  onToggle={() => toggleKey(note.client_key)}
-                  onOpen={() => setReadingKey(note.client_key)}
-                  onToggleTask={(n) => void toggleTask(n)}
-                />
+                <StickyRow key={note.client_key} note={note} selected={selectedKeys.includes(note.client_key)} onToggle={() => toggleKey(note.client_key)} onOpen={() => setReadingKey(note.client_key)} onToggleTask={(n) => void toggleTask(n)} />
               ))}
             </div>
           </>
@@ -640,16 +577,7 @@ function Dashboard() {
       </div>
 
       {composeOpen && (
-        <ComposeCard
-          text={composeText}
-          color={composeColor}
-          busy={busy}
-          notice={notice}
-          onTextChange={setComposeText}
-          onColorChange={setComposeColor}
-          onClose={() => setComposeOpen(false)}
-          onSubmit={(event) => void submitCompose(event)}
-        />
+        <ComposeCard text={composeText} color={composeColor} busy={busy} notice={notice} onTextChange={setComposeText} onColorChange={setComposeColor} onClose={() => setComposeOpen(false)} onSubmit={(event) => void submitCompose(event)} />
       )}
     </AppShell>
   );

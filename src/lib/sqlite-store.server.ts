@@ -29,6 +29,7 @@ export type SqliteNoteUpsert = {
   audio_media_id: number | null;
   deleted: boolean;
   updated_at: string;
+  title: string;
 };
 
 export type SqliteMediaRow = {
@@ -95,8 +96,25 @@ CREATE TABLE IF NOT EXISTS notes (
   audio_media_id INTEGER REFERENCES media(id) ON DELETE SET NULL,
   deleted INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL DEFAULT '',
+  title TEXT NOT NULL DEFAULT '',
+  version INTEGER NOT NULL DEFAULT 1,
   UNIQUE(user_id, client_key)
 );
+CREATE TABLE IF NOT EXISTS tags (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL COLLATE NOCASE,
+  created_at TEXT NOT NULL,
+  UNIQUE(user_id, name)
+);
+CREATE TABLE IF NOT EXISTS note_tags (
+  user_id TEXT NOT NULL,
+  client_key TEXT NOT NULL,
+  tag_id INTEGER NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+  PRIMARY KEY(user_id, client_key, tag_id)
+);
+CREATE INDEX IF NOT EXISTS note_tags_tag_idx ON note_tags(tag_id);
+CREATE INDEX IF NOT EXISTS tags_owner_idx ON tags(user_id, name);
 CREATE INDEX IF NOT EXISTS notes_owner_idx ON notes(user_id, id);
 CREATE INDEX IF NOT EXISTS notes_text_idx ON notes(user_id, text);
 CREATE INDEX IF NOT EXISTS media_owner_idx ON media(user_id, id);
@@ -125,10 +143,16 @@ async function openDb(path: string): Promise<DatabaseSync> {
   const db = new sqlite.DatabaseSync(path);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;');
   db.exec(SCHEMA);
+  // Migrate DBs created before title/version existed (CREATE TABLE IF NOT
+  // EXISTS above does not retrofit columns on existing notes tables).
+  const columns = db.prepare('PRAGMA table_info(notes)').all();
+  const names = new Set(columns.map((c) => String(c['name'] ?? '')));
+  if (!names.has('title')) db.exec("ALTER TABLE notes ADD COLUMN title TEXT NOT NULL DEFAULT ''");
+  if (!names.has('version')) db.exec('ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
   return db;
 }
 
-async function getDb(): Promise<DatabaseSync> {
+export async function getDb(): Promise<DatabaseSync> {
   const path = sqliteDbPath();
   if (cached && cached.path === path) return cached.db;
   if (opening) {
@@ -154,11 +178,11 @@ export async function resetSqliteStoreForTests(): Promise<void> {
 
 /* ---------- small value converters (sqlite rows are untyped) ---------- */
 
-function toNum(v: unknown): number {
+export function toNum(v: unknown): number {
   const n = typeof v === 'bigint' ? Number(v) : typeof v === 'number' ? v : 0;
   return Number.isFinite(n) ? n : 0;
 }
-function toStr(v: unknown): string {
+export function toStr(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 function toBool(v: unknown): boolean {
@@ -191,6 +215,8 @@ function rowToNote(row: Row): NoteRow {
     drawing_media_id: toNullableNum(row['drawing_media_id']),
     audio_media_id: toNullableNum(row['audio_media_id']),
     deleted: toBool(row['deleted']),
+    title: toStr(row['title']),
+    version: toNum(row['version']) || 1,
   };
 }
 
@@ -402,32 +428,83 @@ function withTransaction(db: DatabaseSync, fn: () => void): void {
 }
 
 const NOTE_SELECT =
-  'SELECT id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted FROM notes';
+  'SELECT id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, title, version FROM notes';
 
-export async function upsertNotes(rows: SqliteNoteUpsert[]): Promise<void> {
-  if (!rows.length) return;
+/** Fills each note's `tags` (names sorted) from note_tags. */
+async function attachTags(userId: string, notes: NoteRow[]): Promise<NoteRow[]> {
+  if (!notes.length) return notes;
   const db = await getDb();
+  const rows = db
+    .prepare(
+      'SELECT nt.client_key AS client_key, t.name AS name FROM note_tags nt JOIN tags t ON t.id = nt.tag_id WHERE nt.user_id = ? ORDER BY t.name COLLATE NOCASE',
+    )
+    .all(userId);
+  const byKey = new Map<string, string[]>();
+  for (const row of rows) {
+    const key = toStr(row['client_key']);
+    const name = toStr(row['name']);
+    if (!key || !name) continue;
+    const list = byKey.get(key) ?? [];
+    list.push(name);
+    byKey.set(key, list);
+  }
+  return notes.map((n) => ({ ...n, tags: byKey.get(n.client_key) ?? [] }));
+}
+
+/**
+ * Upserts with optimistic-concurrency conflict detection: when the caller
+ * provides a base version (>0) that no longer matches the stored version,
+ * that note is skipped (not overwritten) and reported in `conflicts`, so a
+ * stale device cannot clobber newer edits. Returns conflicted client_keys.
+ */
+export async function upsertNotesWithVersions(
+  rows: SqliteNoteUpsert[],
+  baseVersions: Map<string, number>,
+): Promise<string[]> {
+  if (!rows.length) return [];
+  const db = await getDb();
+  const userId = rows[0]?.user_id ?? '';
+  const existing = new Map<string, number>();
+  const placeholders = rows.map(() => '?').join(', ');
+  const found = db
+    .prepare(`SELECT client_key, version FROM notes WHERE user_id = ? AND client_key IN (${placeholders})`)
+    .all(userId, ...rows.map((r) => r.client_key));
+  for (const row of found) existing.set(toStr(row['client_key']), toNum(row['version']) || 1);
+
   const stmt = db.prepare(
-    `INSERT INTO notes (user_id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO notes (user_id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, updated_at, title, version)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id, client_key) DO UPDATE SET
        x = excluded.x, y = excluded.y, w = excluded.w, align = excluded.align,
        valign = excluded.valign, color = excluded.color, text = excluded.text,
        date = excluded.date, date_show = excluded.date_show, locked = excluded.locked,
        image_media_id = excluded.image_media_id, drawing_media_id = excluded.drawing_media_id,
        audio_media_id = excluded.audio_media_id, deleted = excluded.deleted,
-       updated_at = excluded.updated_at`,
+       updated_at = excluded.updated_at, title = excluded.title, version = excluded.version`,
   );
+  const conflicts: string[] = [];
   withTransaction(db, () => {
     for (const r of rows) {
+      const current = existing.get(r.client_key);
+      const base = baseVersions.get(r.client_key) ?? 0;
+      if (current !== undefined && base > 0 && base !== current) {
+        conflicts.push(r.client_key);
+        continue;
+      }
+      const version = current === undefined ? 1 : current + 1;
       stmt.run(
         r.user_id, r.client_key, r.x, r.y, r.w, r.align, r.valign, r.color, r.text,
         r.date, r.date_show ? 1 : 0, r.locked ? 1 : 0,
         r.image_media_id, r.drawing_media_id, r.audio_media_id,
-        r.deleted ? 1 : 0, r.updated_at,
+        r.deleted ? 1 : 0, r.updated_at, r.title, version,
       );
     }
   });
+  return conflicts;
+}
+
+export async function upsertNotes(rows: SqliteNoteUpsert[]): Promise<void> {
+  await upsertNotesWithVersions(rows, new Map());
 }
 
 export async function listNotes(userId: string, deleted: boolean): Promise<NoteRow[]> {
@@ -437,7 +514,7 @@ export async function listNotes(userId: string, deleted: boolean): Promise<NoteR
       `${NOTE_SELECT} WHERE user_id = ? AND deleted = ? ${deleted ? 'ORDER BY id DESC' : 'ORDER BY id ASC'}`,
     )
     .all(userId, deleted ? 1 : 0);
-  return rows.map(rowToNote);
+  return attachTags(userId, rows.map(rowToNote));
 }
 
 export async function markNotesDeleted(userId: string, clientKeys: string[]): Promise<void> {
@@ -459,7 +536,7 @@ export async function searchNotes(userId: string, term: string): Promise<NoteRow
       `${NOTE_SELECT} WHERE user_id = ? AND deleted = 0 AND text LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 100`,
     )
     .all(userId, `%${escapeLikePattern(term)}%`);
-  return rows.map(rowToNote);
+  return attachTags(userId, rows.map(rowToNote));
 }
 
 /* ---------- media ---------- */

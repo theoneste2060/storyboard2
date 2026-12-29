@@ -13,10 +13,13 @@ import {
   Mic,
   PenLine,
   Repeat,
+  ScanText,
   Search,
   Trash2,
   X,
 } from "lucide-react";
+import { ocrImageText } from "@/lib/ocr";
+import { PdfBlock, TagsEditor, TitleEditor } from "@/components/dashboard/reading-extras";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -87,6 +90,8 @@ function MediaTextEditor({
 }) {
   const [draft, setDraft] = useState(() => parseMediaText(note)?.text ?? "");
   const [listening, setListening] = useState(false);
+  const [ocrBusy, setOcrBusy] = useState(false);
+  const [ocrError, setOcrError] = useState<string | null>(null);
   const recognitionRef = useRef<DictationRecognition | null>(null);
   const [dictationSupported] = useState(
     () => typeof window !== "undefined" && Boolean(window.SpeechRecognition ?? window.webkitSpeechRecognition),
@@ -99,6 +104,20 @@ function MediaTextEditor({
   );
   const isTranscript = kind === "transcript";
   const stopDictation = () => recognitionRef.current?.stop();
+  async function runOcr() {
+    if (ocrBusy || !note.image_url) return;
+    setOcrBusy(true);
+    setOcrError(null);
+    try {
+      const text = await ocrImageText(note.image_url);
+      if (text) setDraft((prev) => (prev.trim() ? `${prev.trimEnd()}\n${text}` : text));
+      else setOcrError("OCR found no text in this image — type it manually below.");
+    } catch (err) {
+      setOcrError(err instanceof Error ? err.message : "OCR failed. Type the text manually below.");
+    } finally {
+      setOcrBusy(false);
+    }
+  }
   const startDictation = () => {
     const Ctor = window.SpeechRecognition ?? window.webkitSpeechRecognition;
     if (!Ctor) return;
@@ -129,7 +148,7 @@ function MediaTextEditor({
       <p className="mt-1 text-xs text-slate-500">
         {isTranscript
           ? "Type, paste, or dictate what the voice note says. It is saved on the sticky and matched by search (here, on the board, and in Ctrl+K)."
-          : "Type or dictate the words shown in this screenshot/photo. They are saved on the sticky and matched by search (here, on the board, and in Ctrl+K)."}
+          : "Type, dictate, or OCR the words shown in this screenshot/photo. They are saved on the sticky and matched by search (here, on the board, and in Ctrl+K)."}
       </p>
       <label htmlFor="mediaTextInput" className="sr-only">
         {isTranscript ? "Voice note transcript" : "Text shown in image"}
@@ -160,6 +179,19 @@ function MediaTextEditor({
         >
           <Mic className="size-4" aria-hidden="true" /> {listening ? "Stop dictation" : "Dictate"}
         </Button>
+        {!isTranscript && note.image_url && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={ocrBusy || busy}
+            title="Read the text in this image automatically (on-device OCR)"
+            onClick={() => void runOcr()}
+          >
+            <ScanText className="size-4" aria-hidden="true" /> {ocrBusy ? "OCR reading…" : "OCR this image"}
+          </Button>
+        )}
+        {ocrError && <span className="text-xs font-medium text-red-600">{ocrError}</span>}
         {listening && <span className="text-xs font-medium text-red-600">Listening\u2026 speak now</span>}
         {!dictationSupported && !listening && (
           <span className="text-xs text-slate-400">Dictation unavailable here \u2014 type or paste instead</span>
@@ -305,6 +337,10 @@ export function ReadingView({
   onToggleImportant,
   onToggleArchived,
   onSaveMediaText,
+  onSaveTitle,
+  onAssignTag,
+  onRemoveTag,
+  onAddAnnotation,
 }: {
   note: BoardNoteLike;
   busy: boolean;
@@ -315,6 +351,10 @@ export function ReadingView({
   onToggleImportant?: (note: BoardNoteLike) => void;
   onToggleArchived?: (note: BoardNoteLike) => void;
   onSaveMediaText?: (kind: MediaTextKind, text: string) => void;
+  onSaveTitle?: (title: string) => void;
+  onAssignTag?: (tag: string) => void;
+  onRemoveTag?: (tag: string) => void;
+  onAddAnnotation?: (text: string) => void;
 }) {
   const task = parseTaskNote(note);
   const taskDue = task ? parseTaskDue(note) : null;
@@ -376,6 +416,9 @@ export function ReadingView({
       </div>
 
       <h1 className="text-2xl font-semibold leading-snug text-slate-900">{noteTitle(note)}</h1>
+      {note.title !== undefined && onSaveTitle && (
+        <TitleEditor key={note.client_key} note={note} busy={busy} onSaveTitle={onSaveTitle} />
+      )}
       <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-600">
         <span
           aria-hidden="true"
@@ -393,6 +436,9 @@ export function ReadingView({
           </span>
         )}
       </p>
+      {note.tags !== undefined && (onAssignTag || onRemoveTag) && (
+        <TagsEditor note={note} busy={busy} onAssignTag={onAssignTag} onRemoveTag={onRemoveTag} />
+      )}
       {task && (taskDue || recurrence) && (
         <p className="mt-1 text-sm text-slate-600">
           {taskDue && (
@@ -432,6 +478,8 @@ export function ReadingView({
         {driveRef &&
           (driveRef.category === "video" ? (
             <video src={driveRef.url} controls className="mt-4 max-h-[420px] w-full rounded-lg bg-black" />
+          ) : driveRef.mime === "application/pdf" || fileLabel.toLowerCase().endsWith(".pdf") ? (
+            <PdfBlock driveRef={driveRef} fileLabel={fileLabel} displayText={displayText} busy={busy} onAddAnnotation={onAddAnnotation} />
           ) : (
             <div className="mt-4 flex items-center gap-3 rounded-xl bg-white/70 px-4 py-3">
               {driveRef.category === "archive" ? (
