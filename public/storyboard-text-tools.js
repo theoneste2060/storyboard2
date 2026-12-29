@@ -129,6 +129,90 @@ export function buildCalendarGrid(notes, anchor) {
     }
     return { label: MONTH_NAMES[month] + " " + year, weeks: [cells.slice(0, 7), cells.slice(7, 14), cells.slice(14, 21), cells.slice(21, 28), cells.slice(28, 35), cells.slice(35, 42)] };
 }
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+function parseIsoDate(anchor) {
+    const iso = String(anchor || "").slice(0, 10);
+    const d = iso.length === 10 && /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + "T00:00:00Z") : null;
+    return d && !Number.isNaN(d.getTime()) ? d : null;
+}
+function indexNotesByDate(notes) {
+    const byDate = new Map();
+    (notes || []).forEach(function (n) {
+        if (!n.date)
+            return;
+        if (!byDate.has(n.date))
+            byDate.set(n.date, []);
+        byDate.get(n.date).push(n);
+    });
+    return byDate;
+}
+function shiftAnchor(anchor, years, months, days) {
+    const d = parseIsoDate(anchor) || new Date();
+    const day = d.getUTCDate();
+    if (years || months) {
+        d.setUTCDate(1);
+        if (years)
+            d.setUTCFullYear(d.getUTCFullYear() + years);
+        if (months)
+            d.setUTCMonth(d.getUTCMonth() + months);
+        d.setUTCDate(Math.min(day, new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()));
+    }
+    d.setUTCDate(d.getUTCDate() + (days || 0));
+    return d.toISOString().slice(0, 10);
+}
+export function shiftDate(anchor, days) {
+    return shiftAnchor(anchor, 0, 0, days || 0);
+}
+export function shiftYear(anchor, years) {
+    return shiftAnchor(anchor, years || 0, 0, 0);
+}
+export function buildYearGrid(notes, anchor) {
+    const year = (parseIsoDate(anchor) || new Date()).getUTCFullYear();
+    const byDate = indexNotesByDate(notes);
+    const months = [];
+    for (let m = 0; m < 12; m++) {
+        const monthKey = year + "-" + String(m + 1).padStart(2, "0");
+        const grid = buildCalendarGrid(notes, monthKey + "-01");
+        let count = 0;
+        grid.weeks.flat().forEach(function (c) { count += c.notes.length; });
+        months.push({ label: MONTH_SHORT[m], monthKey: monthKey, weeks: grid.weeks, count: count });
+    }
+    return { label: String(year), months: months, byDate: byDate };
+}
+function isoDayNumber(date) {
+    return Number(date.slice(8, 10));
+}
+function isoMonthShort(date) {
+    return MONTH_SHORT[Number(date.slice(5, 7)) - 1];
+}
+export function buildWeekGrid(notes, anchor) {
+    const base = parseIsoDate(anchor) || new Date();
+    const start = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() - base.getUTCDay()));
+    const byDate = indexNotesByDate(notes);
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+        const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate() + i));
+        const iso = d.toISOString().slice(0, 10);
+        days.push({ date: iso, weekday: WEEKDAY_SHORT[i], notes: byDate.get(iso) || [] });
+    }
+    const from = days[0], to = days[6];
+    const sameMonth = from.date.slice(0, 7) === to.date.slice(0, 7);
+    const sameYear = from.date.slice(0, 4) === to.date.slice(0, 4);
+    const year = from.date.slice(0, 4);
+    const toYear = to.date.slice(0, 4);
+    const label = sameYear
+        ? isoMonthShort(from.date) + " " + isoDayNumber(from.date) + (sameMonth ? " – " : ", ") + (sameMonth ? "" : isoMonthShort(to.date) + " ") + isoDayNumber(to.date) + ", " + year
+        : isoMonthShort(from.date) + " " + isoDayNumber(from.date) + ", " + year + " – " + isoMonthShort(to.date) + " " + isoDayNumber(to.date) + ", " + toYear;
+    return { label: label, days: days };
+}
+export function buildDayAgenda(notes, anchor) {
+    const d = parseIsoDate(anchor) || new Date();
+    const iso = d.toISOString().slice(0, 10);
+    const notes2 = (indexNotesByDate(notes).get(iso) || []).slice();
+    return { date: iso, label: WEEKDAY_LONG[d.getUTCDay()] + ", " + MONTH_NAMES[d.getUTCMonth()] + " " + d.getUTCDate() + ", " + d.getUTCFullYear(), notes: notes2 };
+}
 /* ---------- undo tracking helpers ---------- */
 export function textEditUndoEntry(clientKey, beforeText, afterText) {
     const before = beforeText || "";

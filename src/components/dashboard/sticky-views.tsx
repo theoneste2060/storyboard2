@@ -1,5 +1,8 @@
 import type { FormEvent } from "react";
 import {
+  FileText,
+  FileArchive,
+  ExternalLink,
   ArrowLeft,
   ArrowUpRight,
   Copy,
@@ -16,6 +19,8 @@ import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
   noteHasAudio,
+  parseDriveFileRef,
+  youtubeIdFromText,
   noteHasDrawing,
   noteHasImage,
   noteSnippet,
@@ -125,6 +130,18 @@ export function ReadingView({
   onToggleTask?: (note: BoardNoteLike) => void;
 }) {
   const task = parseTaskNote(note);
+  const displayText = (note.text ?? "")
+    .split("\n")
+    .filter((line) => !line.trim().toLowerCase().startsWith("drive-file:"))
+    .join("\n")
+    .trim();
+  const youtubeId = youtubeIdFromText(note.text);
+  const driveRef = parseDriveFileRef(note.text);
+  const fileLabel =
+    (note.text ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line && !line.toLowerCase().startsWith("drive-file:")) || "Drive file";
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -174,11 +191,48 @@ export function ReadingView({
         )}
       </p>
 
+
       <div
         className="mt-4 rounded-2xl p-5 text-slate-800 shadow-sm"
         style={{ backgroundColor: note.color ?? "#fff3a6" }}
       >
-        <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{note.text ?? ""}</p>
+        {displayText && (
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed">{displayText}</p>
+        )}
+        {youtubeId && (
+          <iframe
+            src={`https://www.youtube.com/embed/${youtubeId}`}
+            title="YouTube video"
+            className="mt-4 aspect-video w-full rounded-lg"
+            allow="accelerometer; autoplay; encrypted-media; picture-in-picture"
+            sandbox="allow-scripts allow-presentation"
+            allowFullScreen
+          />
+        )}
+        {driveRef &&
+          (driveRef.category === "video" ? (
+            <video src={driveRef.url} controls className="mt-4 max-h-[420px] w-full rounded-lg bg-black" />
+          ) : (
+            <div className="mt-4 flex items-center gap-3 rounded-xl bg-white/70 px-4 py-3">
+              {driveRef.category === "archive" ? (
+                <FileArchive className="size-8 shrink-0 text-slate-600" aria-hidden="true" />
+              ) : (
+                <FileText className="size-8 shrink-0 text-slate-600" aria-hidden="true" />
+              )}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium text-slate-900">{fileLabel}</span>
+                <span className="text-xs capitalize text-slate-500">{driveRef.category} · Scylla Drive</span>
+              </span>
+              <a
+                href={driveRef.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0b57d0] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0842a3]"
+              >
+                Open <ExternalLink className="size-4" aria-hidden="true" />
+              </a>
+            </div>
+          ))}
         {note.image_url && (
           <img src={note.image_url} alt="Sticky attachment" className="mt-4 max-h-[420px] w-full rounded-lg object-contain" />
         )}

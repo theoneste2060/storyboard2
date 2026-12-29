@@ -1,30 +1,24 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  AlertTriangle,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Dices,
-  Image as ImageIcon,
-  Inbox,
-  Lock,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { Image as ImageIcon, Inbox } from "lucide-react";
 
 import { AppShell, type ShellFilter } from "@/components/layout/app-shell";
 import { ComposeCard, ReadingView, StickyRow } from "@/components/dashboard/sticky-views";
-import { ContactsView, FilesView, WatchView } from "@/components/dashboard/google-app-views";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContactsView, FilesView, PagesChipsRow, WatchView } from "@/components/dashboard/google-app-views";
+import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
+import { useBoardPages } from "@/components/dashboard/use-board-pages";
+import {
+  saveLinkToBoard,
+  uploadFilesToBoard,
+  uploadScyllaFile,
+  uploadScreenshotsToBoard,
+  type DashboardCreateDeps,
+} from "@/lib/dashboard-create";
 import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
   buildQuickCaptureNote,
+  filterNotesByPage,
   extractHashtags,
   greetingForHour,
   isMediaFilter,
@@ -99,6 +93,20 @@ function Dashboard() {
   const [dateParts, setDateParts] = useState<{ today: string; greeting: string } | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [appView, setAppView] = useState<DashboardAppView | null>(() => parseAppView(initialSearchParam("view")));
+  const [activePageId, setActivePageId] = useState<string | null>(() => initialSearchParam("page"));
+  const handleActivePageChange = useCallback((pageId: string | null) => {
+    setActivePageId(pageId);
+    setPage(0);
+  }, []);
+  const {
+    pagesState,
+    selectPage: selectBoardPage,
+    syncActivePage,
+    assignCreated,
+    createFolder: createBoardFolder,
+  } = useBoardPages(handleActivePageChange);
+  const screenshotInputRef = useRef<HTMLInputElement>(null);
+  const screenshotCaptionRef = useRef("Message screenshot");
 
   useEffect(() => {
     const now = new Date();
@@ -175,6 +183,68 @@ function Dashboard() {
     }
   }
 
+  function createDeps(): DashboardCreateDeps {
+    return {
+      ready: status === "ready",
+      existingCount: notes.length,
+      postBoard,
+      onCreated: assignCreated,
+      upload: uploadScyllaFile,
+    };
+  }
+
+  async function handleUploadFiles(files: File[]) {
+    if (busy || status !== "ready")
+      return;
+    setBusy(true);
+    setNotice(null);
+    const { saved, failures } = await uploadFilesToBoard(files, createDeps());
+    setBusy(false);
+    setNotice(
+      saved > 0
+        ? failures.length
+          ? `Added ${saved} file${saved === 1 ? "" : "s"} to Drive. Could not add: ${failures.join(", ")}`
+          : `Added ${saved} file${saved === 1 ? "" : "s"} to your Drive.`
+        : "Could not upload those files (25 MB max per file). Try again from Drive.",
+    );
+  }
+
+  async function handleScreenshotUpload(files: File[], caption: string) {
+    if (busy || status !== "ready")
+      return;
+    setBusy(true);
+    setNotice(null);
+    const saved = await uploadScreenshotsToBoard(files, caption, createDeps());
+    setBusy(false);
+    setNotice(saved > 0 ? "Screenshot saved to your messages." : "Could not save the screenshot. Try again.");
+  }
+
+  async function handleAddLink(url: string) {
+    setBusy(true);
+    const result = await saveLinkToBoard(url, createDeps());
+    setBusy(false);
+    setNotice(
+      result === "saved"
+        ? "Link saved to your YouTube page."
+        : result === "invalid"
+          ? "Paste a full link starting with https://"
+          : "Could not save the link. Try again.",
+    );
+  }
+
+  function createFolder(name: string) {
+    createBoardFolder(name);
+    setNotice(`Folder “${name}” created — files you add now land in it.`);
+  }
+
+  function askScreenshot() {
+    const caption = window.prompt("Caption for this message screenshot:", "Message screenshot");
+    if (caption === null)
+      return;
+    screenshotCaptionRef.current = caption.trim() || "Message screenshot";
+    screenshotInputRef.current?.click();
+  }
+
   async function submitCompose(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = composeText.trim();
@@ -192,6 +262,7 @@ function Dashboard() {
     const ok = await postBoard({ notes: [note], deleted: [] });
     setBusy(false);
     if (ok) {
+      assignCreated(note.client_key);
       setComposeText("");
       setComposeOpen(false);
       setNotice("Saved to your board. It will appear on the visual board.");
@@ -238,6 +309,13 @@ function Dashboard() {
     setNotice(ok ? "Task updated." : "Could not update the task. Try again from the board.");
   }
 
+  const validActivePageId =
+    activePageId && pagesState.pages.some((pg) => pg.id === activePageId) ? activePageId : null;
+  const visibleNotes = filterNotesByPage(notes, validActivePageId, pagesState);
+
+  useEffect(() => {
+    syncActivePage(validActivePageId);
+  }, [validActivePageId, syncActivePage]);
   const summary = summarizeNotes(notes);
   const activeFilter: ShellFilter = tab === "images" ? "images" : mediaFilter;
 
@@ -256,7 +334,7 @@ function Dashboard() {
     }
   }
 
-  const searched = query.trim() ? searchNotes(notes, query) : notes;
+  const searched = query.trim() ? searchNotes(visibleNotes, query) : visibleNotes;
   const filtered = searched.filter((note) => {
     if (tab === "images" && !noteHasImage(note)) return false;
     if (mediaFilter === "drawings" && !noteHasDrawing(note)) return false;
@@ -327,65 +405,7 @@ function Dashboard() {
       userLabel={email}
     >
       <div className="px-3 py-4 sm:px-5">
-        {status === "loading" && (
-          <Card>
-            <CardContent className="py-8 text-sm text-muted-foreground">Loading your private board…</CardContent>
-          </Card>
-        )}
-
-        {status === "unconfigured" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="size-5" aria-hidden="true" /> Server not configured here
-              </CardTitle>
-              <CardDescription>
-                This environment has no Supabase variables yet, so the board API returns 500. Locally, copy{" "}
-                <code>.env.example</code> to <code>.env</code> with your staging values (now gitignored). On the
-                published Lovable site, secrets are already set.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild>
-                <a href="/board">
-                  <Lock className="size-4" aria-hidden="true" /> Go to the keypad
-                </a>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {status === "signed-out" && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Lock className="size-5" aria-hidden="true" /> Unlock your board first
-              </CardTitle>
-              <CardDescription>
-                The Command Center reads your private stickies, so it needs the same keypad unlock as the board.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild>
-                <a href="/board">Unlock on the keypad</a>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-
-        {status === "error" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Could not load your board</CardTitle>
-              <CardDescription>The server could not be reached. Check the board, then return here.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button asChild variant="outline">
-                <a href="/board">Open the board</a>
-              </Button>
-            </CardContent>
-          </Card>
-        )}
+        <StatusCards status={status} />
 
         {status === "ready" && reading && (
           <ReadingView
@@ -398,17 +418,38 @@ function Dashboard() {
           />
         )}
 
+        {status === "ready" && !reading && (
+          <PagesChipsRow pages={pagesState.pages} activePageId={validActivePageId} onSelectPage={selectBoardPage} />
+        )}
+
         {status === "ready" && !reading && appView === "files" && (
-          <FilesView notes={notes} onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)} />
+          <FilesView
+            notes={visibleNotes}
+            pages={pagesState.pages}
+            activePageId={validActivePageId}
+            onSelectPage={selectBoardPage}
+            onCreateFolder={createFolder}
+            onUploadFiles={(files) => void handleUploadFiles(files)}
+            uploading={busy}
+            onBack={() => setAppView(null)}
+            onOpen={(note) => setReadingKey(note.client_key)}
+          />
         )}
 
         {status === "ready" && !reading && appView === "watch" && (
-          <WatchView notes={notes} onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)} />
+          <WatchView
+            notes={visibleNotes}
+            onBack={() => setAppView(null)}
+            onOpen={(note) => setReadingKey(note.client_key)}
+            onAddLink={(url) => void handleAddLink(url)}
+            onUploadScreenshots={(files) => void handleScreenshotUpload(files, "Screenshot")}
+            uploading={busy}
+          />
         )}
 
         {status === "ready" && !reading && appView === "contacts" && (
           <ContactsView
-            notes={notes}
+            notes={visibleNotes}
             onBack={() => setAppView(null)}
             onTag={(tag) => {
               setQuery(tag);
@@ -420,127 +461,47 @@ function Dashboard() {
 
         {status === "ready" && !reading && !appView && (
           <>
-            {/* Overview banner — JMail's AI Overview card, with real counts */}
-            <section className="rounded-2xl bg-[#eef3fd] px-4 py-3.5 sm:px-5" aria-label="Board overview">
-              <button
-                type="button"
-                onClick={() => setBannerOpen((open) => !open)}
-                aria-expanded={bannerOpen}
-                className="flex w-full items-center gap-2 text-left text-[15px] font-medium text-slate-800"
-              >
-                <Sparkles className="size-4.5 shrink-0 text-blue-600" aria-hidden="true" /> Overview
-                <ChevronDown
-                  className={cn("ml-auto size-5 shrink-0 text-slate-500 transition-transform", bannerOpen && "rotate-180")}
-                  aria-hidden="true"
-                />
-              </button>
-              {bannerOpen && (
-                <p className="mt-2 text-sm leading-relaxed text-slate-700">
-                  {dateParts ? `${dateParts.greeting}${namePart ? `, ${namePart}` : ""}. ` : "Welcome. "}
-                  You are looking at your private board — <strong>{summary.total}</strong>{" "}
-                  {summary.total === 1 ? "sticky" : "stickies"} (
-                  {summary.withImage} with images, {summary.withDrawing} drawings, {summary.withAudio} voice notes
-                  {dateParts ? ` · ${dateParts.today}` : ""}).{" "}
-                  <button
-                    type="button"
-                    onClick={openRandomSticky}
-                    className="font-medium text-blue-700 hover:underline"
-                  >
-                    Open a random sticky
-                  </button>{" "}
-                  or search above.
-                  {upcoming[0] && (
-                    <>
-                      {" "}Upcoming: <strong>{upcoming.length}</strong> open{" "}
-                      {upcoming.length === 1 ? "task" : "tasks"} due — next: {noteTitle(upcoming[0].note)} (
-                      {upcoming[0].due}).
-                    </>
-                  )}
-                </p>
-              )}
-            </section>
+            <OverviewBanner
+              bannerOpen={bannerOpen}
+              onToggleBanner={() => setBannerOpen((open) => !open)}
+              dateParts={dateParts}
+              namePart={namePart}
+              summary={summary}
+              upcoming={upcoming}
+              onRandom={openRandomSticky}
+            />
 
-            {/* Toolbar — JMail: select, refresh, random, chips, pagination */}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1 px-1 text-sm text-slate-600">
-                <input
-                  type="checkbox"
-                  checked={allPageSelected}
-                  onChange={togglePageSelection}
-                  aria-label="Select all stickies on this page"
-                  className="size-4 accent-blue-600"
-                />
-              </label>
-              <button
-                type="button"
-                onClick={() => setRefreshTick((tick) => tick + 1)}
-                title="Refresh from the server"
-                aria-label="Refresh"
-                className="rounded-full p-2 text-slate-700 hover:bg-slate-200/70"
-              >
-                <RefreshCw className="size-5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={openRandomSticky}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <Dices className="size-4" aria-hidden="true" /> Random sticky
-              </button>
-              <select
-                value={mediaFilter}
-                onChange={(event) => {
-                  if (isMediaFilter(event.target.value)) setMediaFilter(event.target.value);
-                  setPage(0);
-                }}
-                aria-label="Filter by media type"
-                className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700"
-              >
-                <option value="all">All media</option>
-                <option value="drawings">Drawings</option>
-                <option value="audio">Voice notes</option>
-                <option value="locked">Locked only</option>
-                <option value="tasks">Tasks (☐)</option>
-              </select>
-              <select
-                value={sortMode}
-                onChange={(event) => {
-                  if (isSortMode(event.target.value)) setSortMode(event.target.value);
-                  setPage(0);
-                }}
-                aria-label="Sort stickies"
-                className="rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700"
-              >
-                <option value="newest">Newest first</option>
-                <option value="oldest">Oldest first</option>
-                <option value="title">Title A–Z</option>
-              </select>
-              {selectedKeys.length > 0 && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void deleteNotes(selectedKeys)}
-                  className="inline-flex items-center gap-2 rounded-full bg-red-600 px-3.5 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-60"
-                >
-                  <Trash2 className="size-4" aria-hidden="true" /> Delete {selectedKeys.length}
-                </button>
-              )}
-              <span className="ml-auto flex items-center gap-1 text-sm text-slate-600">
-                {rangeFrom}–{rangeTo} of {sorted.length}
-                <button type="button" disabled={safePage === 0} onClick={() => setPage(0)} aria-label="First page" className="rounded-full p-1.5 hover:bg-slate-200/70 disabled:opacity-40">
-                  <ChevronsLeft className="size-4.5" aria-hidden="true" />
-                </button>
-                <button type="button" disabled={safePage === 0} onClick={() => setPage((p) => Math.max(0, p - 1))} aria-label="Previous page" className="rounded-full p-1.5 hover:bg-slate-200/70 disabled:opacity-40">
-                  <ChevronLeft className="size-4.5" aria-hidden="true" />
-                </button>
-                <button type="button" disabled={safePage >= totalPages - 1} onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} aria-label="Next page" className="rounded-full p-1.5 hover:bg-slate-200/70 disabled:opacity-40">
-                  <ChevronRight className="size-4.5" aria-hidden="true" />
-                </button>
-                <button type="button" disabled={safePage >= totalPages - 1} onClick={() => setPage(totalPages - 1)} aria-label="Last page" className="rounded-full p-1.5 hover:bg-slate-200/70 disabled:opacity-40">
-                  <ChevronsRight className="size-4.5" aria-hidden="true" />
-                </button>
-              </span>
-            </div>
+            <InboxToolbar
+              allPageSelected={allPageSelected}
+              onTogglePageSelection={() => togglePageSelection()}
+              onRefresh={() => setRefreshTick((tick) => tick + 1)}
+              onRandom={openRandomSticky}
+              onScreenshotAsk={askScreenshot}
+              busy={busy}
+              screenshotInputRef={screenshotInputRef}
+              onScreenshotFiles={(files) => handleScreenshotUpload(files, screenshotCaptionRef.current)}
+              mediaFilter={mediaFilter}
+              onMediaFilter={(value) => {
+                if (isMediaFilter(value)) setMediaFilter(value);
+                setPage(0);
+              }}
+              sortMode={sortMode}
+              onSortMode={(value) => {
+                if (isSortMode(value)) setSortMode(value);
+                setPage(0);
+              }}
+              selectedCount={selectedKeys.length}
+              onDeleteSelected={() => void deleteNotes(selectedKeys)}
+              rangeFrom={rangeFrom}
+              rangeTo={rangeTo}
+              sortedCount={sorted.length}
+              safePage={safePage}
+              totalPages={totalPages}
+              onFirstPage={() => setPage(0)}
+              onPrevPage={() => setPage((page) => Math.max(0, page - 1))}
+              onNextPage={() => setPage((page) => Math.min(totalPages - 1, page + 1))}
+              onLastPage={() => setPage(totalPages - 1)}
+            />
 
             {/* Category tabs — JMail Primary/Promotions analog */}
             <div className="mt-1 flex gap-6 border-b border-slate-200 px-1" role="tablist" aria-label="Sticky categories">

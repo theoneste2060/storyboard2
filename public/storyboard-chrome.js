@@ -5,8 +5,9 @@
 // fullscreen, undo (delete + text edits), and the right rail (Quick Stats and
 // Upcoming from real counts/dates; AI panel is a labelled Phase 4 placeholder).
 import { initializeBoardPages } from './storyboard-pages.js';
-import { BOARD_TEMPLATES, buildCalendarGrid, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, shiftMonth, upcomingTasks } from './storyboard-text-tools.js';
-export { BOARD_TEMPLATES, buildCalendarGrid, buildMindMap, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftMonth, textEditUndoEntry, toggleTaskText, upcomingTasks } from './storyboard-text-tools.js';
+import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, upcomingTasks } from './storyboard-text-tools.js';
+import { createCalendarView } from './storyboard-calendar.js';
+export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, toggleTaskText, upcomingTasks } from './storyboard-text-tools.js';
 
 export function noteHasImage(n) {
     return !!(n && (n.image_media_id || n.image_url || n.image_data));
@@ -67,11 +68,11 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
     const initialParams = new URLSearchParams(location.search);
     const initialView = ["freeform", "kanban", "grid", "list", "calendar", "timeline", "mindmap"].includes(initialParams.get("view") || "") ? initialParams.get("view") : "freeform";
     const state = { view: initialView, filter: "all", query: "" };
-    let calAnchor = null;
     let tagSignature = null;
     const undoTracker = createUndoTracker();
     const pagesStore = createPagesStore((function () { try { return localStorage; } catch { return null; } })());
     const pagesUI = initializeBoardPages({ $, pagesStore: pagesStore, getNotes: getNotes, apply: apply, setStatus: setStatus, initialPageId: initialParams.get("page") || "", onStructureChange: function () { if (onPagesChanged) onPagesChanged(); else apply(); } });
+    const calendarView = createCalendarView({ altView: altView, noteTitle: noteTitle, jumpToFreeform: jumpToFreeform, todayLocal: todayLocal, renderAltView: function () { renderAltView(); } });
     let tplMenu = null;
 
     function matches(n) {
@@ -214,54 +215,6 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             altView.appendChild(rows);
         });
     }
-    function renderCalendar(list) {
-        if (!calAnchor) {
-            const dates = list.map(function (n) { return n.date; }).filter(Boolean).toSorted();
-            calAnchor = dates.length ? dates[dates.length - 1] : todayLocal();
-        }
-        const grid = buildCalendarGrid(list, calAnchor);
-        const bar = document.createElement("div");
-        bar.className = "cal-bar";
-        const prev = document.createElement("button");
-        prev.type = "button";
-        prev.textContent = "‹ Prev";
-        prev.addEventListener("click", function () { calAnchor = shiftMonth(calAnchor, -1); renderAltView(); });
-        const label = document.createElement("strong");
-        label.textContent = grid.label;
-        const next = document.createElement("button");
-        next.type = "button";
-        next.textContent = "Next ›";
-        next.addEventListener("click", function () { calAnchor = shiftMonth(calAnchor, 1); renderAltView(); });
-        bar.append(prev, label, next);
-        altView.appendChild(bar);
-        const cal = document.createElement("div");
-        cal.className = "cal-grid";
-        ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach(function (d) {
-            const head = document.createElement("div");
-            head.className = "cal-head";
-            head.textContent = d;
-            cal.appendChild(head);
-        });
-        grid.weeks.flat().forEach(function (cell) {
-            const box = document.createElement("div");
-            box.className = "cal-cell" + (cell.inMonth ? "" : " out");
-            const day = document.createElement("div");
-            day.className = "cal-day";
-            day.textContent = String(Number(cell.date.slice(8, 10)));
-            box.appendChild(day);
-            cell.notes.slice(0, 3).forEach(function (n) {
-                const chip = document.createElement("button");
-                chip.type = "button";
-                chip.className = "cal-note";
-                chip.style.background = n.color || "#fff3a6";
-                chip.textContent = noteTitle(n);
-                chip.addEventListener("click", function () { jumpToFreeform(n); });
-                box.appendChild(chip);
-            });
-            cal.appendChild(box);
-        });
-        altView.appendChild(cal);
-    }
     function renderMindMap(list) {
         const mm = buildMindMap(list);
         if (!mm.center) {
@@ -326,7 +279,7 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
         if (state.view === "kanban")
             return renderKanban(list);
         if (state.view === "calendar")
-            return renderCalendar(list);
+            return calendarView.render(list);
         if (state.view === "timeline")
             return renderTimeline(list);
         if (state.view === "mindmap")

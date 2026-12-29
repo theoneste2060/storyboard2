@@ -186,6 +186,31 @@
   .cal-cell.out{opacity:.35}
   .cal-day{font-size:12px;color:#9fc6e8}
   .cal-note{display:block;width:100%;text-align:left;margin-top:4px;border-radius:6px;padding:3px 6px;font-size:11.5px;color:#233140;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cal-seg{display:flex;gap:4px;margin-right:6px}
+  .cal-seg-btn{background:#2c435f;color:#dbe9f7;border-radius:999px;padding:6px 12px;font-size:13px}
+  .cal-seg-btn.on{background:#1f7ae0;color:#fff}
+  .cal-year{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;align-items:start}
+  .cal-mcard{background:rgba(255,255,255,.06);border-radius:12px;padding:8px}
+  .cal-mtitle{color:#eaf4ff;font-size:14px;font-weight:700;padding:2px 6px;border-radius:8px}
+  .cal-mtitle:hover{background:rgba(255,255,255,.12)}
+  .cal-mcount{font-size:10px;color:#9fc6e8;margin-left:6px}
+  .cal-mgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:6px}
+  .cal-mdow{font-size:9px;color:#9fc6e8;text-align:center}
+  .cal-mday{font-size:10.5px;text-align:center;padding:3px 0;border-radius:5px;color:#dbe9f7}
+  .cal-mday.dim{opacity:.3}
+  .cal-mday.has{background:#f6d743;color:#233140;font-weight:700;cursor:pointer}
+  .cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:start}
+  .cal-wcol{background:rgba(255,255,255,.07);border-radius:8px;padding:6px;min-height:150px;display:flex;flex-direction:column;gap:4px}
+  .cal-wcol.today{outline:2px solid #1f7ae0;outline-offset:-2px}
+  .cal-whead{background:#2c435f;color:#eaf4ff;border-radius:8px;padding:5px 4px;font-size:12.5px;text-align:center;cursor:pointer}
+  .cal-wempty{color:#6d8299;text-align:center;font-size:12px}
+  .cal-dayhead{color:#eaf4ff;font-size:19px;margin:4px 0 10px}
+  /* icons-only tools: name shows on hover, grouped Google-Docs style */
+  .tb-div{width:1px;align-self:stretch;background:rgba(255,255,255,.16);margin:2px 3px}
+  [data-tip]{position:relative}
+  header [data-tip]:hover::after,#boardToolbar [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 7px);left:50%;transform:translateX(-50%);background:#0c1f33;color:#eaf4ff;border:1px solid rgba(255,255,255,.14);padding:5px 10px;border-radius:8px;font-size:12px;white-space:nowrap;z-index:95;box-shadow:0 10px 24px rgba(0,0,0,.45);pointer-events:none}
+  header button{padding:7px 9px;font-size:15px}
+  .view-tab,.filter-pill{padding:7px 10px}
   .tl-date{color:#eaf4ff;margin:16px 0 8px;font-size:15px}
   .tpl-menu{position:fixed;z-index:80;background:#fff;border-radius:14px;box-shadow:0 18px 50px rgba(0,0,0,.45);padding:8px;display:flex;flex-direction:column;gap:4px;min-width:215px}
   .tpl-menu button{background:#eef3fd;color:#22303f;text-align:left;border-radius:10px;padding:9px 12px}
@@ -194,7 +219,7 @@
   #upcomingBody .up-item{display:block;width:100%;text-align:left;background:#eef3fd;border-radius:8px;padding:7px 10px;margin-top:6px;font-size:13px;color:#22303f;cursor:pointer}
   :focus-visible{outline:2px solid #7fd4ff;outline-offset:2px}
   .mindmap-wrap svg{width:100%;height:auto;display:block}
-  @media (max-width:760px){ .kb-wrap{grid-template-columns:1fr} .cal-cell{min-height:56px} }
+  @media (max-width:760px){ .kb-wrap{grid-template-columns:1fr} .cal-cell{min-height:56px} .cal-year{grid-template-columns:repeat(2,1fr)} .cal-week{grid-template-columns:repeat(2,1fr)} .cal-wcol{min-height:90px} }
   @media (max-width:640px){
     header{padding:8px 10px;gap:6px}
     header h1{font-size:16px}
@@ -213,42 +238,47 @@
 
 <header>
   <h1>📌 Scylla<small>Plan · Organize · Achieve</small></h1>
-  <button id="addBtn">➕ Add Sticky</button>
-  <button id="addImgBtn" class="ghost">🖼️ Add Image</button>
-  <button id="addTaskBtn" disabled title="Tasks arrive with the Phase 1 schema (tags/tasks-lite)">✓ Add Task</button>
-  <button id="syncBtn">↻ Sync Now</button>
-  <button id="settingsBtn" class="ghost">⚙️ Settings</button>
-  <button id="exportBtn" class="ghost">⬇ Export</button>
-  <button id="importBtn" class="ghost" title="Restore a Scylla JSON backup">⬆ Import</button>
-  <button id="templatesBtn" class="ghost" title="Insert a starter sticky">🧩 Templates</button>
-  <button id="trashBtn" class="ghost">🗑️ Trash</button>
-  <button id="logoutBtn" class="ghost" style="display:none">🚪 Log out</button>
+  <button id="addBtn" data-tip="Add sticky" aria-label="Add sticky">➕</button>
+  <button id="addImgBtn" class="ghost" data-tip="Add image" aria-label="Add image">🖼️</button>
+  <button id="addTaskBtn" disabled data-tip="Tasks arrive with the Phase 1 schema (tags/tasks-lite)" aria-label="Add task">✓</button>
+  <button id="templatesBtn" class="ghost" data-tip="Insert a starter sticky" aria-label="Templates">🧩</button>
+  <span class="tb-div" aria-hidden="true"></span>
+  <button id="syncBtn" data-tip="Sync now" aria-label="Sync now">↻</button>
+  <button id="exportBtn" class="ghost" data-tip="Export backup" aria-label="Export backup">⬇</button>
+  <button id="importBtn" class="ghost" data-tip="Restore a Scylla JSON backup" aria-label="Import backup">⬆</button>
+  <span class="tb-div" aria-hidden="true"></span>
+  <button id="settingsBtn" class="ghost" data-tip="Settings" aria-label="Settings">⚙️</button>
+  <button id="trashBtn" class="ghost" data-tip="Trash" aria-label="Trash">🗑️</button>
+  <button id="logoutBtn" class="ghost" style="display:none" data-tip="Log out" aria-label="Log out">🚪</button>
   <span id="syncStatus">● Connecting to your private board…</span>
 </header>
 
 <div id="boardToolbar">
   <div class="view-tabs" role="tablist" aria-label="Board views">
-    <button type="button" class="view-tab on" data-view="freeform" title="Freeform canvas — your stickies, anywhere">📌 Freeform</button>
-    <button type="button" class="view-tab" data-view="kanban" title="To do / Done / Notes columns from ☐ ☑ tasks">▦ Kanban</button>
-    <button type="button" class="view-tab" data-view="grid" title="Same stickies as a card grid">▦ Grid</button>
-    <button type="button" class="view-tab" data-view="list" title="Same stickies as a list">☰ List</button>
-    <button type="button" class="view-tab" data-view="calendar" title="Stickies by their dates">📅 Calendar</button>
-    <button type="button" class="view-tab" data-view="timeline" title="Stickies grouped by date, newest first">🕒 Timeline</button>
-    <button type="button" class="view-tab" data-view="mindmap" title="Mind map from your #hashtags">🧠 Mind Map</button>
+    <button type="button" class="view-tab on" data-view="freeform" data-tip="Freeform canvas — your stickies, anywhere" aria-label="Freeform canvas">📌</button>
+    <button type="button" class="view-tab" data-view="kanban" data-tip="Kanban — To do / Done / Notes from ☐ ☑ tasks" aria-label="Kanban">▤</button>
+    <button type="button" class="view-tab" data-view="grid" data-tip="Same stickies as a card grid" aria-label="Grid">⊞</button>
+    <button type="button" class="view-tab" data-view="list" data-tip="Same stickies as a list" aria-label="List">☰</button>
+    <button type="button" class="view-tab" data-view="calendar" data-tip="Calendar — trace years, months, weeks, days" aria-label="Calendar">📅</button>
+    <button type="button" class="view-tab" data-view="timeline" data-tip="Stickies grouped by date, newest first" aria-label="Timeline">🕒</button>
+    <button type="button" class="view-tab" data-view="mindmap" data-tip="Mind map from your #hashtags" aria-label="Mind map">🧠</button>
   </div>
+  <span class="tb-div" aria-hidden="true"></span>
   <div class="board-search"><input type="text" id="boardSearch" placeholder="Search notes…  (Ctrl+K)" aria-label="Search notes"></div>
+  <span class="tb-div" aria-hidden="true"></span>
   <select id="tagSelect" aria-label="Filter by hashtag" title="Hashtags written in your stickies"><option value="">All tags</option></select>
   <select id="pageSelect" aria-label="Active page" title="Pages separate your stickies — e.g. Forex, Kilanja, Geotesta, Bible Study. Use each sticky's Page menu to move it."><option value="">All pages</option></select>
-  <button type="button" id="newPageBtn" class="ghost" title="Create a new page">＋ Page</button>
-  <button type="button" id="renamePageBtn" class="ghost" title="Rename the active page">✎ Page</button>
-  <button type="button" id="deletePageBtn" class="ghost" title="Delete the active page (its stickies move to Main)">✕ Page</button>
+  <button type="button" id="newPageBtn" class="ghost" data-tip="New page" aria-label="New page">＋</button>
+  <button type="button" id="renamePageBtn" class="ghost" data-tip="Rename active page" aria-label="Rename page">✎</button>
+  <button type="button" id="deletePageBtn" class="ghost" data-tip="Delete active page (stickies move to Main)" aria-label="Delete page">✕</button>
+  <span class="tb-div" aria-hidden="true"></span>
   <div class="filter-pills" aria-label="Filters">
-    <button type="button" class="filter-pill on" data-filter="all">All</button>
-    <button type="button" class="filter-pill" disabled title="Important/pin arrives with the Phase 1 schema">Important ☆</button>
-    <button type="button" class="filter-pill" data-filter="images">Images</button>
-    <button type="button" class="filter-pill" disabled title="Tasks arrive with the Phase 1 schema">Tasks</button>
+    <button type="button" class="filter-pill on" data-filter="all" data-tip="All notes" aria-label="All notes">▦</button>
+    <button type="button" class="filter-pill" disabled data-tip="Important/pin arrives with the Phase 1 schema" aria-label="Important">☆</button>
+    <button type="button" class="filter-pill" data-filter="images" data-tip="Notes with images" aria-label="Images">🖼️</button>
+    <button type="button" class="filter-pill" disabled data-tip="Tasks arrive with the Phase 1 schema" aria-label="Tasks">✓</button>
   </div>
-  <button type="button" id="fullscreenBtn" class="ghost" title="Toggle fullscreen">⛶</button>
+  <button type="button" id="fullscreenBtn" class="ghost" data-tip="Toggle fullscreen" aria-label="Toggle fullscreen">⛶</button>
 </div>
 
 <div id="settingsPanel">

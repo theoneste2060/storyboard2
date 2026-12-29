@@ -112,6 +112,17 @@ export function AppShell({
 }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
+  // Preserve the active board page (?page=) across dock jumps so e.g. the
+  // Kilanja page keeps filtering Drive/YouTube/Calendar/Contacts.
+  const [pageParam] = useState(() => {
+    try {
+      return new URLSearchParams(window.location.search).get("page");
+    } catch {
+      return null;
+    }
+  });
+  const withPage = (href: string) =>
+    pageParam ? `${href}${href.includes("?") ? "&" : "?"}page=${encodeURIComponent(pageParam)}` : href;
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -338,20 +349,20 @@ export function AppShell({
         aria-label="Quick switcher"
         className="fixed bottom-4 left-1/2 z-40 hidden -translate-x-1/2 items-end gap-1 rounded-2xl border border-slate-200 bg-white/90 px-2 py-1.5 shadow-xl backdrop-blur md:flex"
       >
-        <a href="/dashboard" title="Messages — your inbox" className="relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href={withPage("/dashboard")} title="Messages — your inbox" className="relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <BrandSvg {...MESSAGES_LOGO} label="Google Messages" /> Messages
           {active === "dashboard" && <span className="absolute -bottom-0.5 size-1 rounded-full bg-blue-600" aria-hidden="true" />}
         </a>
-        <a href="/dashboard?view=files" title="Drive — your files" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href={withPage("/dashboard?view=files")} title="Drive — your files" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <BrandSvg {...DRIVE_LOGO} label="Google Drive" /> Drive
         </a>
-        <a href="/board?view=grid" title="YouTube — watch" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href={withPage("/dashboard?view=watch")} title="YouTube — watch" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <BrandSvg {...YOUTUBE_LOGO} label="YouTube" /> YouTube
         </a>
-        <a href="/board?view=calendar" title="Calendar" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href={withPage("/board?view=calendar")} title="Calendar" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <BrandSvg {...CALENDAR_LOGO} label="Google Calendar" /> Calendar
         </a>
-        <a href="/dashboard?view=contacts" title="Contacts" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href={withPage("/dashboard?view=contacts")} title="Contacts" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <ContactsLogo /> Contacts
         </a>
       </nav>

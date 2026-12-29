@@ -273,12 +273,21 @@ export function parseAppView(value: unknown): DashboardAppView | null {
 
 /** Notes carrying any media attachment (Drive-like file library). */
 export function mediaFileNotes(notes: BoardNoteLike[]): BoardNoteLike[] {
-  return notes.filter((n) => noteHasImage(n) || noteHasDrawing(n) || noteHasAudio(n));
+  return notes.filter(
+    (n) => noteHasImage(n) || noteHasDrawing(n) || noteHasAudio(n) || parseDriveFileRef(n.text) !== null,
+  );
 }
 
-/** Notes playable/watchable in a theater grid (YouTube-like): images + voice. */
+/** Notes playable/watchable in a theater grid (YouTube-like): images, voice,
+ * uploaded videos and stickies that link a YouTube video. */
 export function watchNotes(notes: BoardNoteLike[]): BoardNoteLike[] {
-  return notes.filter((n) => noteHasImage(n) || noteHasAudio(n));
+  return notes.filter(
+    (n) =>
+      noteHasImage(n) ||
+      noteHasAudio(n) ||
+      parseDriveFileRef(n.text)?.category === "video" ||
+      youtubeIdFromText(n.text) !== null,
+  );
 }
 
 
@@ -305,4 +314,234 @@ export function contactGroups(
     });
   });
   return [...groups.values()].toSorted((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+}
+
+/* ---------------- Board pages (shared with the freeform board) ----------------
+ * The board keeps pages + per-sticky assignments in localStorage under the
+ * same key (see public/storyboard-text-tools.js createPagesStore). The
+ * dashboard reads that same store so a page like Kilanja filters Drive,
+ * YouTube, Messages and Contacts alike — a sticky belongs to a page when it
+ * is assigned to it, or carries a #hashtag matching the page name. */
+
+export const PAGE_STORE_KEY = "sticky_storyboard_pages_v1";
+export const MAIN_DASHBOARD_PAGE_ID = "main";
+
+export type BoardPage = { id: string; name: string };
+export type PagesStoreLike = { pages: BoardPage[]; assignments: Record<string, string> };
+
+export function emptyPagesStore(): PagesStoreLike {
+  return { pages: [{ id: MAIN_DASHBOARD_PAGE_ID, name: "Main" }], assignments: {} };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export function parsePagesStore(raw: string | null | undefined): PagesStoreLike {
+  if (!raw)
+    return emptyPagesStore();
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return emptyPagesStore();
+  }
+  if (!isRecord(value))
+    return emptyPagesStore();
+  const pages: BoardPage[] = [{ id: MAIN_DASHBOARD_PAGE_ID, name: "Main" }];
+  const seen = new Set<string>([MAIN_DASHBOARD_PAGE_ID]);
+  if (Array.isArray(value["pages"])) {
+    value["pages"].forEach((pg) => {
+      if (!isRecord(pg))
+        return;
+      const { id, name } = pg;
+      if (typeof id !== "string" || !id || seen.has(id) || typeof name !== "string" || !name.trim())
+        return;
+      seen.add(id);
+      pages.push({ id, name: name.trim() });
+    });
+  }
+  const assignments: Record<string, string> = {};
+  if (isRecord(value["assignments"])) {
+    Object.entries(value["assignments"]).forEach(([key, pageId]) => {
+      if (key && typeof pageId === "string" && pageId !== MAIN_DASHBOARD_PAGE_ID && seen.has(pageId))
+        assignments[key] = pageId;
+    });
+  }
+  return { pages, assignments };
+}
+
+export function serializePagesStore(store: PagesStoreLike): string {
+  return JSON.stringify({ pages: store.pages, assignments: store.assignments });
+}
+
+export function appendPage(store: PagesStoreLike, page: BoardPage): PagesStoreLike {
+  if (store.pages.some((pg) => pg.id === page.id))
+    return store;
+  return { ...store, pages: [...store.pages, page] };
+}
+
+export function withPageAssignment(
+  store: PagesStoreLike,
+  noteKey: string,
+  pageId: string,
+): PagesStoreLike {
+  const assignments = { ...store.assignments };
+  if (pageId !== MAIN_DASHBOARD_PAGE_ID && store.pages.some((pg) => pg.id === pageId))
+    assignments[noteKey] = pageId;
+  else delete assignments[noteKey];
+  return { ...store, assignments };
+}
+
+export function newDashboardPageId(): string {
+  return `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/** "#Bible Study" and the page "Bible Study" both normalize to "biblestudy". */
+export function normalizePageTag(name: string): string {
+  return name.toLowerCase().replace(/^#/, "").replace(/[^a-z0-9]/g, "");
+}
+
+export function notePageIds(note: BoardNoteLike, store: PagesStoreLike): string[] {
+  const ids = new Set<string>();
+  const assigned = store.assignments[note.client_key];
+  ids.add(assigned && store.pages.some((pg) => pg.id === assigned) ? assigned : MAIN_DASHBOARD_PAGE_ID);
+  const tags = new Set(
+    (note.text || "")
+      .toLowerCase()
+      .match(/#[a-z0-9_]+/g)
+      ?.map((tag) => normalizePageTag(tag)) ?? [],
+  );
+  store.pages.forEach((pg) => {
+    const normalized = normalizePageTag(pg.name);
+    if (normalized && tags.has(normalized))
+      ids.add(pg.id);
+  });
+  return [...ids];
+}
+
+export function noteMatchesPage(
+  note: BoardNoteLike,
+  pageId: string | null,
+  store: PagesStoreLike,
+): boolean {
+  return !pageId || notePageIds(note, store).includes(pageId);
+}
+
+export function filterNotesByPage(
+  notes: BoardNoteLike[],
+  pageId: string | null,
+  store: PagesStoreLike,
+): BoardNoteLike[] {
+  if (!pageId)
+    return notes;
+  return notes.filter((note) => noteMatchesPage(note, pageId, store));
+}
+
+/* ---------------- YouTube links ---------------- */
+
+export function youtubeIdFromText(text?: string | null): string | null {
+  const match = (text ?? "").match(
+    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/,
+  );
+  return match?.[1] ?? null;
+}
+
+/** Title for a watch tile: first line that is not just the video URL. */
+export function watchTitle(note: BoardNoteLike): string {
+  const lines = (note.text || "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !youtubeIdFromText(line));
+  return lines[0] || "YouTube video";
+}
+
+/* ---------------- Drive files (documents, archives, videos) ----------------
+ * Images/audio use the notes' media columns. Other file types have no
+ * column yet (Phase 1 schema), so a Drive sticky carries a machine-readable
+ * reference line `drive-file:<mediaId>:<category>` under the file name;
+ * `/api/media/<id>` serves the bytes. */
+
+export type DriveFileCategory = "image" | "audio" | "video" | "document" | "archive" | "other";
+
+export type DriveFileRef = { id: number; category: DriveFileCategory; url: string };
+
+const DRIVE_CATEGORIES: readonly DriveFileCategory[] = ["image", "audio", "video", "document", "archive", "other"];
+
+function isDriveCategory(value: string): value is DriveFileCategory {
+  return DRIVE_CATEGORIES.some((category) => category === value);
+}
+
+export function parseDriveFileRef(text?: string | null): DriveFileRef | null {
+  const match = (text ?? "").match(/drive-file:(\d+):([a-z]+)/i);
+  if (!match)
+    return null;
+  const rawCategory = (match[2] ?? "").toLowerCase();
+  const category: DriveFileCategory = isDriveCategory(rawCategory) ? rawCategory : "other";
+  return { id: Number(match[1]), category, url: `/api/media/${match[1]}` };
+}
+
+export function driveFileText(filename: string, mediaId: number, category: DriveFileCategory): string {
+  return `${filename}\ndrive-file:${mediaId}:${category}`;
+}
+
+export type UploadClassification = {
+  uploadKind: "photo" | "audio" | "video" | "file";
+  category: DriveFileCategory;
+};
+
+const ARCHIVE_EXTENSIONS = new Set(["zip", "rar", "7z", "tar", "gz", "bz2"]);
+const DOCUMENT_EXTENSIONS = new Set([
+  "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "txt", "csv", "md", "json",
+]);
+
+export function classifyUpload(input: { name: string; type?: string }): UploadClassification {
+  const mime = (input.type || "").toLowerCase();
+  const ext = input.name.split(".").pop()?.toLowerCase() || "";
+  if (mime.startsWith("image/") || ["png", "jpg", "jpeg", "webp", "gif", "bmp", "avif"].includes(ext))
+    return { uploadKind: "photo", category: "image" };
+  if (mime.startsWith("audio/") || ["mp3", "wav", "ogg", "m4a", "aac"].includes(ext))
+    return { uploadKind: "audio", category: "audio" };
+  if (mime.startsWith("video/") || ["mp4", "webm", "mov", "avi", "mkv", "3gp", "mpeg", "mpg"].includes(ext))
+    return { uploadKind: "video", category: "video" };
+  if (ARCHIVE_EXTENSIONS.has(ext) || mime === "application/zip" || mime === "application/x-zip-compressed" || mime.includes("rar") || mime.includes("7z"))
+    return { uploadKind: "file", category: "archive" };
+  if (DOCUMENT_EXTENSIONS.has(ext) || mime === "application/pdf" || mime.startsWith("text/") || mime.includes("word") || mime.includes("sheet") || mime.includes("presentation") || mime.includes("opendocument"))
+    return { uploadKind: "file", category: "document" };
+  return { uploadKind: "file", category: "other" };
+}
+
+const EXTENSION_MIMES: Record<string, string> = {
+  zip: "application/zip",
+  rar: "application/vnd.rar",
+  "7z": "application/x-7z-compressed",
+  pdf: "application/pdf",
+  txt: "text/plain",
+  csv: "text/csv",
+  md: "text/markdown",
+  json: "application/json",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+};
+
+/** Browsers leave `type` empty for .zip/.md etc.; fall back by extension. */
+export function fallbackMimeForName(name: string): string {
+  const ext = name.split(".").pop()?.toLowerCase() || "";
+  return EXTENSION_MIMES[ext] || "application/octet-stream";
+}
+
+export function driveFileKind(note: BoardNoteLike): DriveFileCategory | "drawing" | null {
+  if (noteHasImage(note))
+    return "image";
+  if (noteHasDrawing(note))
+    return "drawing";
+  if (noteHasAudio(note))
+    return "audio";
+  return parseDriveFileRef(note.text)?.category ?? null;
 }

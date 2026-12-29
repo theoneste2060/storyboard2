@@ -1,64 +1,102 @@
-import { ArrowLeft, FileText, Image as ImageIcon, Mic, PenLine, Play } from "lucide-react";
+import { useRef, type ReactNode } from "react";
+import {
+  Archive,
+  ArrowLeft,
+  Clapperboard,
+  ExternalLink,
+  FileArchive,
+  FileText,
+  Folder,
+  FolderPlus,
+  Image as ImageIcon,
+  ImagePlus,
+  Link2,
+  Mic,
+  PenLine,
+  Play,
+  Upload,
+} from "lucide-react";
 
+import { pageChipClass } from "@/components/dashboard/use-board-pages";
 import {
   contactGroups,
+  driveFileKind,
   mediaFileNotes,
-  noteHasAudio,
-  noteHasDrawing,
-  noteHasImage,
   noteTitle,
+  parseDriveFileRef,
   watchNotes,
+  watchTitle,
+  youtubeIdFromText,
   type BoardNoteLike,
+  type BoardPage,
 } from "@/lib/dashboard";
 
 /**
  * Google-app-style sections for the floating dock, all over real board data:
- * Drive-like Files (media library), YouTube-like Watch (theater grid),
- * Contacts-like directory derived from #hashtag labels. Messages is the
- * dashboard inbox itself; Calendar is the board calendar view.
+ * Drive-like Files (media library with folders = board pages), YouTube-like
+ * Watch (theater grid of links/screenshots/videos), Contacts-like directory
+ * derived from #hashtag labels. Messages is the dashboard inbox itself;
+ * Calendar is the board calendar view.
  */
 
-function mediaSrc(note: BoardNoteLike): string {
-  return note.image_url || note.drawing_url || "";
+const ALL_FILE_TYPES =
+  "image/*,audio/*,video/*,.pdf,.txt,.csv,.md,.json,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip,.rar,.7z";
+
+/** First meaningful line, skipping the drive-file:<id>:<kind> marker line. */
+function fileTitle(note: BoardNoteLike): string {
+  const line = (note.text || "")
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l && !l.toLowerCase().startsWith("drive-file:") && !youtubeIdFromText(l));
+  return line || noteTitle(note);
+}
+
+function Badge({ icon, label }: { icon: ReactNode; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+      {icon} {label}
+    </span>
+  );
+}
+
+function badge(icon: ReactNode, label: string) {
+  return <Badge icon={icon} label={label} />;
 }
 
 function MediaBadge({ note }: { note: BoardNoteLike }) {
-  if (noteHasImage(note))
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-        <ImageIcon className="size-3.5" aria-hidden="true" /> Image
-      </span>
-    );
-  if (noteHasDrawing(note))
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-        <PenLine className="size-3.5" aria-hidden="true" /> Drawing
-      </span>
-    );
-  if (noteHasAudio(note))
-    return (
-      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-        <Mic className="size-3.5" aria-hidden="true" /> Voice note
-      </span>
-    );
-  return (
-    <span className="inline-flex items-center gap-1 text-xs text-slate-500">
-      <FileText className="size-3.5" aria-hidden="true" /> Sticky
-    </span>
-  );
+  if (youtubeIdFromText(note.text))
+    return badge(<Play className="size-3.5" aria-hidden="true" />, "YouTube");
+  switch (driveFileKind(note)) {
+    case "image":
+      return badge(<ImageIcon className="size-3.5" aria-hidden="true" />, "Image");
+    case "drawing":
+      return badge(<PenLine className="size-3.5" aria-hidden="true" />, "Drawing");
+    case "audio":
+      return badge(<Mic className="size-3.5" aria-hidden="true" />, "Voice note");
+    case "video":
+      return badge(<Clapperboard className="size-3.5" aria-hidden="true" />, "Video");
+    case "document":
+      return badge(<FileText className="size-3.5" aria-hidden="true" />, "Document");
+    case "archive":
+      return badge(<Archive className="size-3.5" aria-hidden="true" />, "Archive");
+    default:
+      return badge(<FileText className="size-3.5" aria-hidden="true" />, "File");
+  }
 }
 
 function AppViewHeader({
   title,
   subtitle,
   onBack,
+  actions,
 }: {
   title: string;
   subtitle: string;
   onBack: () => void;
+  actions?: ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-start gap-3">
+    <div className="mb-4 flex flex-wrap items-start gap-3">
       <button
         type="button"
         onClick={onBack}
@@ -67,10 +105,11 @@ function AppViewHeader({
       >
         <ArrowLeft className="size-5" aria-hidden="true" />
       </button>
-      <div>
+      <div className="min-w-0 flex-1">
         <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
         <p className="text-sm text-slate-600">{subtitle}</p>
       </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -83,52 +122,166 @@ function EmptyState({ children }: { children: string }) {
   );
 }
 
+const actionButtonClass =
+  "inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 disabled:opacity-50";
+
 export function FilesView({
   notes,
+  pages,
+  activePageId,
+  onSelectPage,
+  onCreateFolder,
+  onUploadFiles,
+  uploading,
   onBack,
   onOpen,
 }: {
   notes: BoardNoteLike[];
+  pages: BoardPage[];
+  activePageId: string | null;
+  onSelectPage: (pageId: string | null) => void;
+  onCreateFolder: (name: string) => void;
+  onUploadFiles: (files: File[]) => void;
+  uploading: boolean;
   onBack: () => void;
   onOpen: (note: BoardNoteLike) => void;
 }) {
   const files = mediaFileNotes(notes);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function handleFiles(event: React.ChangeEvent<HTMLInputElement>) {
+    const picked = event.target.files ? [...event.target.files] : [];
+    event.target.value = "";
+    if (picked.length)
+      onUploadFiles(picked);
+  }
+
+  function handleNewFolder() {
+    const name = window.prompt("New Drive folder name — e.g. Forex, Kilanja, Geotesta, Bible Study:");
+    if (name?.trim())
+      onCreateFolder(name.trim());
+  }
+
   return (
     <section aria-label="Files">
       <AppViewHeader
         title="Drive · Files"
-        subtitle="Every sticky with an image, drawing or voice note — your Scylla media library."
+        subtitle="Documents, images, zip folders, videos and audio — organized into folders (your board pages)."
         onBack={onBack}
+        actions={
+          <>
+            <button type="button" onClick={handleNewFolder} className={actionButtonClass}>
+              <FolderPlus className="size-4" aria-hidden="true" /> New folder
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0b57d0] px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#0842a3] disabled:opacity-50"
+            >
+              <Upload className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Add files"}
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept={ALL_FILE_TYPES}
+              className="hidden"
+              aria-label="Choose files to add to Drive"
+              onChange={handleFiles}
+            />
+          </>
+        }
       />
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Folders">
+        <button
+          type="button"
+          onClick={() => onSelectPage(null)}
+          aria-pressed={activePageId === null}
+          className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ${
+            activePageId === null
+              ? "bg-[#d3e3fd] text-blue-950"
+              : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+          }`}
+        >
+          <Folder className="size-4" aria-hidden="true" /> All files
+        </button>
+        {pages.map((page) => (
+          <button
+            key={page.id}
+            type="button"
+            onClick={() => onSelectPage(page.id)}
+            aria-pressed={activePageId === page.id}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ${
+              activePageId === page.id
+                ? "bg-[#d3e3fd] text-blue-950"
+                : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+            }`}
+          >
+            <Folder className="size-4" aria-hidden="true" /> {page.name}
+          </button>
+        ))}
+      </div>
       {files.length === 0 ? (
-        <EmptyState>No files yet — add an image, drawing or voice note to a sticky and it appears here.</EmptyState>
+        <EmptyState>
+          No files here yet — use “Add files” to upload documents, images, zip folders, videos or audio.
+        </EmptyState>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {files.map((note) => (
-            <button
-              key={note.client_key}
-              type="button"
-              onClick={() => onOpen(note)}
-              className="overflow-hidden rounded-2xl border border-slate-200 bg-white text-left shadow-sm transition hover:shadow-md"
-            >
-              {mediaSrc(note) && noteHasImage(note) ? (
-                <img src={mediaSrc(note)} alt="" className="h-36 w-full object-cover" />
-              ) : mediaSrc(note) ? (
-                <img src={mediaSrc(note)} alt="" className="h-36 w-full bg-slate-50 object-contain" />
-              ) : (
-                <span className="flex h-36 items-center justify-center bg-slate-50 text-slate-400">
-                  <Mic className="size-10" aria-hidden="true" />
-                </span>
-              )}
-              <span className="block px-3.5 py-3">
-                <span className="block truncate text-sm font-medium text-slate-900">{noteTitle(note)}</span>
-                <span className="mt-1 flex items-center justify-between">
+          {files.map((note) => {
+            const ref = parseDriveFileRef(note.text);
+            const kind = driveFileKind(note);
+            const imageSrc = note.image_url || note.drawing_url || "";
+            return (
+              <div
+                key={note.client_key}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:shadow-md"
+              >
+                <button type="button" onClick={() => onOpen(note)} className="block w-full text-left">
+                  {ref?.category === "video" ? (
+                    <video
+                      src={ref.url}
+                      preload="metadata"
+                      muted
+                      playsInline
+                      className="h-36 w-full bg-slate-900 object-contain"
+                    />
+                  ) : imageSrc ? (
+                    <img src={imageSrc} alt="" className="h-36 w-full object-cover" />
+                  ) : (
+                    <span className="flex h-36 items-center justify-center bg-slate-50 text-slate-400">
+                      {kind === "audio" ? (
+                        <Mic className="size-10" aria-hidden="true" />
+                      ) : kind === "archive" ? (
+                        <FileArchive className="size-10" aria-hidden="true" />
+                      ) : (
+                        <FileText className="size-10" aria-hidden="true" />
+                      )}
+                    </span>
+                  )}
+                  <span className="block px-3.5 pt-3">
+                    <span className="block truncate text-sm font-medium text-slate-900">{fileTitle(note)}</span>
+                  </span>
+                </button>
+                <span className="flex items-center justify-between px-3.5 pb-3 pt-1">
                   <MediaBadge note={note} />
-                  <span className="text-xs text-slate-400">{note.date ?? ""}</span>
+                  <span className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">{note.date ?? ""}</span>
+                    {ref && (
+                      <a
+                        href={ref.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:underline"
+                      >
+                        Open <ExternalLink className="size-3.5" aria-hidden="true" />
+                      </a>
+                    )}
+                  </span>
                 </span>
-              </span>
-            </button>
-          ))}
+              </div>
+            );
+          })}
         </div>
       )}
     </section>
@@ -139,50 +292,107 @@ export function WatchView({
   notes,
   onBack,
   onOpen,
+  onAddLink,
+  onUploadScreenshots,
+  uploading,
 }: {
   notes: BoardNoteLike[];
   onBack: () => void;
   onOpen: (note: BoardNoteLike) => void;
+  onAddLink: (url: string) => void;
+  onUploadScreenshots: (files: File[]) => void;
+  uploading: boolean;
 }) {
   const videos = watchNotes(notes);
+  const shotInputRef = useRef<HTMLInputElement>(null);
+
+  function handleShots(event: React.ChangeEvent<HTMLInputElement>) {
+    const picked = event.target.files ? [...event.target.files] : [];
+    event.target.value = "";
+    if (picked.length)
+      onUploadScreenshots(picked);
+  }
+
+  function handleAddLink() {
+    const url = window.prompt("Paste a YouTube link to save:");
+    if (url?.trim())
+      onAddLink(url.trim());
+  }
+
   return (
     <section aria-label="Watch">
       <AppViewHeader
         title="YouTube · Watch"
-        subtitle="Image and voice stickies in a theater grid — tap a tile to open it."
+        subtitle="Saved video links, uploaded videos, screenshots and voice notes — tap a tile to open it."
         onBack={onBack}
+        actions={
+          <>
+            <button type="button" onClick={handleAddLink} disabled={uploading} className={actionButtonClass}>
+              <Link2 className="size-4" aria-hidden="true" /> Add link
+            </button>
+            <button
+              type="button"
+              onClick={() => shotInputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#0b57d0] px-3.5 py-2 text-sm font-medium text-white shadow-sm hover:bg-[#0842a3] disabled:opacity-50"
+            >
+              <ImagePlus className="size-4" aria-hidden="true" /> {uploading ? "Uploading…" : "Add screenshot"}
+            </button>
+            <input
+              ref={shotInputRef}
+              type="file"
+              multiple
+              accept="image/*"
+              className="hidden"
+              aria-label="Choose screenshots to add"
+              onChange={handleShots}
+            />
+          </>
+        }
       />
       {videos.length === 0 ? (
-        <EmptyState>Nothing to watch yet — stickies with images or voice notes appear here.</EmptyState>
+        <EmptyState>
+          Nothing to watch yet — add a YouTube link, upload a screenshot, or attach a video or voice note to a sticky.
+        </EmptyState>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {videos.map((note) => (
-            <button
-              key={note.client_key}
-              type="button"
-              onClick={() => onOpen(note)}
-              className="group text-left"
-            >
-              <span className="relative block aspect-video overflow-hidden rounded-2xl bg-slate-900">
-                {mediaSrc(note) ? (
-                  <img src={mediaSrc(note)} alt="" className="h-full w-full object-cover" />
-                ) : (
-                  <span className="flex h-full items-center justify-center text-slate-500">
-                    <Mic className="size-12" aria-hidden="true" />
-                  </span>
-                )}
-                <span className="absolute inset-0 flex items-center justify-center">
-                  <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white transition group-hover:bg-red-600/90">
-                    <Play className="ml-0.5 size-5 fill-current" aria-hidden="true" />
+          {videos.map((note) => {
+            const youtubeId = youtubeIdFromText(note.text);
+            const ref = parseDriveFileRef(note.text);
+            const imageSrc = note.image_url || "";
+            return (
+              <button key={note.client_key} type="button" onClick={() => onOpen(note)} className="group text-left">
+                <span className="relative block aspect-video overflow-hidden rounded-2xl bg-slate-900">
+                  {youtubeId ? (
+                    <img
+                      src={`https://img.youtube.com/vi/${youtubeId}/hqdefault.jpg`}
+                      alt=""
+                      className="h-full w-full object-cover"
+                    />
+                  ) : ref?.category === "video" ? (
+                    <video src={ref.url} preload="metadata" muted playsInline className="h-full w-full object-contain" />
+                  ) : imageSrc ? (
+                    <img src={imageSrc} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <span className="flex h-full items-center justify-center text-slate-500">
+                      <Mic className="size-12" aria-hidden="true" />
+                    </span>
+                  )}
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="flex size-12 items-center justify-center rounded-full bg-black/55 text-white transition group-hover:bg-red-600/90">
+                      <Play className="ml-0.5 size-5 fill-current" aria-hidden="true" />
+                    </span>
                   </span>
                 </span>
-              </span>
-              <span className="mt-2 block truncate text-sm font-medium text-slate-900">{noteTitle(note)}</span>
-              <span className="text-xs text-slate-500">
-                <MediaBadge note={note} /> {note.date ? `· ${note.date}` : ""}
-              </span>
-            </button>
-          ))}
+                <span className="mt-2 block truncate text-sm font-medium text-slate-900">
+                  {youtubeId ? watchTitle(note) : fileTitle(note)}
+                </span>
+                <span className="text-xs text-slate-500">
+                  <MediaBadge note={note} /> {note.date ? `· ${note.date}` : ""}
+                </span>
+              </button>
+            );
+          })}
         </div>
       )}
     </section>
@@ -237,5 +447,48 @@ export function ContactsView({
         </div>
       )}
     </section>
+  );
+}
+
+export function PagesChipsRow({
+  pages,
+  activePageId,
+  onSelectPage,
+}: {
+  pages: BoardPage[];
+  activePageId: string | null;
+  onSelectPage: (pageId: string | null) => void;
+}) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Board pages">
+      <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">Page</span>
+      <button
+        type="button"
+        onClick={() => onSelectPage(null)}
+        aria-pressed={activePageId === null}
+        className={pageChipClass(activePageId === null)}
+      >
+        All pages
+      </button>
+      {pages.map((page) => (
+        <button
+          key={page.id}
+          type="button"
+          onClick={() => onSelectPage(page.id)}
+          aria-pressed={activePageId === page.id}
+          className={pageChipClass(activePageId === page.id)}
+        >
+          {page.name}
+        </button>
+      ))}
+      {activePageId && (
+        <a
+          href={`/board?page=${activePageId}`}
+          className="ml-1 text-sm font-medium text-blue-700 hover:underline"
+        >
+          Open page on board ↗
+        </a>
+      )}
+    </div>
   );
 }

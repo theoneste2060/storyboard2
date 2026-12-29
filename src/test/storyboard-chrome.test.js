@@ -5,7 +5,10 @@ import { describe, expect, it } from "vitest";
 import {
     BOARD_TEMPLATES,
     buildCalendarGrid,
+    buildDayAgenda,
     buildMindMap,
+    buildWeekGrid,
+    buildYearGrid,
     computeBoardStats,
     createUndoTracker,
     diffTextEdits,
@@ -20,7 +23,9 @@ import {
     parseBackupJson,
     parseDueDate,
     parseTask,
+    shiftDate,
     shiftMonth,
+    shiftYear,
     textEditUndoEntry,
     toggleTaskText,
     upcomingTasks,
@@ -133,6 +138,48 @@ describe("tasks, hashtags, dates", () => {
         expect(flat.find((c) => c.date === "2026-12-29").notes.map((n) => n.client_key)).toEqual(["t1", "t3"]);
         expect(shiftMonth("2026-12-15", 1)).toBe("2027-01-01");
         expect(shiftMonth("2026-12-15", -1)).toBe("2026-11-01");
+    });
+
+    it("builds a year grid with 12 mini months", () => {
+        const year = buildYearGrid(notes, "2026-12-29");
+        expect(year.label).toBe("2026");
+        expect(year.months).toHaveLength(12);
+        expect(year.months[0].monthKey).toBe("2026-01");
+        expect(year.months[11].label).toBe("Dec");
+        expect(year.months[11].count).toBe(4);
+        year.months.forEach((m) => {
+            expect(m.weeks).toHaveLength(6);
+            m.weeks.forEach((w) => expect(w).toHaveLength(7));
+        });
+    });
+
+    it("builds a week grid starting on Sunday across month boundaries", () => {
+        const week = buildWeekGrid(notes, "2026-12-30");
+        expect(week.days).toHaveLength(7);
+        expect(week.days[0].date).toBe("2026-12-27");
+        expect(week.days[6].date).toBe("2027-01-02");
+        expect(week.days[0].weekday).toBe("Sun");
+        expect(week.days[2].notes.map((n) => n.client_key)).toEqual(["t1", "t3"]);
+        expect(week.label).toContain("Dec 27");
+        expect(week.label).toContain("Jan 2");
+        expect(buildWeekGrid(notes, "2027-01-01").label).toBe("Dec 27, 2026 – Jan 2, 2027");
+    });
+
+    it("builds a day agenda with every note of that day", () => {
+        const day = buildDayAgenda(notes, "2026-12-29");
+        expect(day.date).toBe("2026-12-29");
+        expect(day.label).toBe("Tuesday, December 29, 2026");
+        expect(day.notes.map((n) => n.client_key)).toEqual(["t1", "t3"]);
+        expect(buildDayAgenda(notes, "2026-05-05").notes).toEqual([]);
+    });
+
+    it("shifts anchors by day and year", () => {
+        expect(shiftDate("2026-12-30", 7)).toBe("2027-01-06");
+        expect(shiftDate("2027-01-03", -7)).toBe("2026-12-27");
+        expect(shiftDate("2026-12-31", 1)).toBe("2027-01-01");
+        expect(shiftYear("2026-05-10", 1)).toBe("2027-05-10");
+        expect(shiftYear("2026-05-10", -1)).toBe("2025-05-10");
+        expect(shiftYear("2024-02-29", 1)).toBe("2025-02-28");
     });
 });
 

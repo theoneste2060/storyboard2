@@ -128,9 +128,20 @@ export async function storyboardApi(request: Request): Promise<Response> {
       return json({ data: 1, notes: await fetchNotes(supabase, user.id) });
     }
     if (url.pathname === '/api/media/upload') {
-      const kind = body['kind'] === 'audio' ? 'audio' : body['kind'] === 'drawing' ? 'drawing' : 'photo';
+      const imageMimes = ['image/png','image/jpeg','image/webp','image/gif','image/bmp','image/avif'];
+      const audioMimes = ['audio/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/aac','audio/m4a','audio/x-m4a'];
+      const videoMimes = ['video/mp4','video/webm','video/quicktime','video/x-msvideo','video/3gpp','video/mpeg'];
+      const fileMimes = [
+        'application/pdf','text/plain','text/csv','text/markdown','application/json',
+        'application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.ms-powerpoint','application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        'application/vnd.oasis.opendocument.text','application/vnd.oasis.opendocument.spreadsheet','application/vnd.oasis.opendocument.presentation',
+        'application/rtf','application/zip','application/x-zip-compressed','application/vnd.rar','application/x-rar-compressed','application/x-7z-compressed',
+      ];
+      const kind = body['kind'] === 'audio' ? 'audio' : body['kind'] === 'drawing' ? 'drawing' : body['kind'] === 'video' ? 'video' : body['kind'] === 'file' ? 'file' : 'photo';
       const mime = typeof body['mime'] === 'string' ? (body['mime'].split(';')[0] || '').toLowerCase() : '';
-      const allowed = kind === 'audio' ? ['audio/webm','audio/mp4','audio/mpeg','audio/ogg','audio/wav','audio/x-wav','audio/aac','audio/m4a','audio/x-m4a'] : ['image/png','image/jpeg','image/webp','image/gif'];
+      const allowed = kind === 'audio' ? audioMimes : kind === 'video' ? videoMimes : kind === 'file' ? fileMimes : imageMimes;
       if (!allowed.includes(mime)) return json({ error: 'Unsupported file type' }, 400);
       const size = Number(body['size']);
       if (!Number.isInteger(size) || size <= 0 || size > 25*1024*1024) return json({ error: 'File too large (25 MB max)' }, 413);
