@@ -4,9 +4,9 @@
 // loaded notes, zoom + background controls, JSON export/import, templates,
 // fullscreen, undo (delete + text edits) over real counts/dates.
 import { initializeBoardPages } from './storyboard-pages.js';
-import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson } from './storyboard-text-tools.js';
+import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, stripMediaTextBlock } from './storyboard-text-tools.js';
 import { createCalendarView } from './storyboard-calendar.js';
-export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks } from './storyboard-text-tools.js';
+export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, hasMediaText, parseMediaText, stripMediaTextBlock, withMediaText } from './storyboard-text-tools.js';
 
 export function noteHasImage(n) {
     return !!(n && (n.image_media_id || n.image_url || n.image_data));
@@ -41,7 +41,7 @@ export function computeBoardStats(notes) {
     };
 }
 export function noteTitle(n) {
-    const lines = ((n && n.text) || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
+    const lines = stripMediaTextBlock((n && n.text) || "").split("\n").map(function (l) { return l.trim(); }).filter(Boolean);
     return lines.length ? lines[0] : "Untitled sticky";
 }
 

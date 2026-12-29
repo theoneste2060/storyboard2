@@ -41,6 +41,13 @@ import {
   todayDatedNotes,
   type Recurrence,
 } from "../lib/recurrence";
+import {
+  hasMediaText,
+  mediaTextKindForNote,
+  parseMediaText,
+  stripMediaTextBlock,
+  withMediaText,
+} from "../lib/media-text";
 
 const notes: BoardNoteLike[] = [
   {
@@ -371,5 +378,47 @@ describe("today brief buckets", () => {
     expect(pickRandomImportant(list, () => 0)?.client_key).toBe("a");
     expect(pickRandomImportant(list, () => 0.99)?.client_key).toBe("c");
     expect(pickRandomImportant([mk("b", "Two")])).toBeNull();
+  });
+});
+
+describe("searchable media text", () => {
+  it("parses transcript and text-in-image blocks", () => {
+    expect(parseMediaText({ text: "Voice note\n\ntranscript:\ncall the kilanja office" }))
+      .toEqual({ kind: "transcript", text: "call the kilanja office" });
+    expect(parseMediaText({ text: "Shot\ntext in image: Invoice 1042 due 2027-01-15" }))
+      .toEqual({ kind: "image-text", text: "Invoice 1042 due 2027-01-15" });
+    expect(parseMediaText({ text: "plain sticky" })).toBeNull();
+  });
+
+  it("strips the block from visible text and replacements round-trip", () => {
+    const text = "Morning call\n\ntranscript:\nsecretword zebras";
+    expect(stripMediaTextBlock(text)).toBe("Morning call");
+    expect(withMediaText(text, "transcript", "new words")).toBe("Morning call\n\ntranscript:\nnew words");
+    expect(withMediaText(text, "transcript", "  ")).toBe("Morning call");
+    expect(hasMediaText({ text })).toBe(true);
+    expect(hasMediaText({ text: "plain" })).toBe(false);
+  });
+
+  it("keeps transcript words out of titles/snippets but searchable", () => {
+    const voice: BoardNoteLike = {
+      client_key: "v1",
+      text: "Voice memo\n\ntranscript:\nthe zebras arrive at dawn",
+      audio_url: "https://x/voice.mp3",
+    };
+    expect(noteTitle(voice)).toBe("Voice memo");
+    expect(noteSnippet(voice)).not.toContain("zebras");
+    expect(searchNotes([voice], "zebras")).toEqual([voice]);
+    expect(mediaTextKindForNote(voice)).toBe("transcript");
+    const shot: BoardNoteLike = {
+      client_key: "s1",
+      text: "Receipt shot\n\ntext in image:\nInvoice 1042 total 45000",
+      image_url: "https://x/shot.png",
+    };
+    expect(searchNotes([shot], "1042")).toEqual([shot]);
+    expect(mediaTextKindForNote(shot)).toBe("image-text");
+  });
+
+  it("ignores recurrence words spoken only in a transcript", () => {
+    expect(parseRecurrence("\u2610 Gym 📅 2026-12-29\n\ntranscript:\nevery week I said")).toBeNull();
   });
 });

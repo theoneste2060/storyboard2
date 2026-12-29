@@ -540,3 +540,37 @@ export const BOARD_TEMPLATES = [
     { id: "journal", label: "📔 Journal entry", color: "#e6d7ff", text: "Journal — \nToday I noticed:\nGrateful for:" },
     { id: "idea", label: "💡 Idea", color: "#ffd6e7", text: "Idea: \nWhy it matters:\nFirst small step:" },
 ];
+
+/* ---------- searchable media text: transcript: / text in image: (mirrors src/lib/media-text.ts) ---------- */
+function mediaTextMarker(line) {
+    const m = /^\s*(transcript|text in image):\s?(.*)$/i.exec(line || "");
+    if (!m)
+        return null;
+    return { kind: (m[1] || "").toLowerCase() === "transcript" ? "transcript" : "image-text", rest: (m[2] || "").trim() };
+}
+export function stripMediaTextBlock(text) {
+    const lines = (text || "").split("\n");
+    const index = lines.findIndex(function (l) { return mediaTextMarker(l) !== null; });
+    return index < 0 ? (text || "") : lines.slice(0, index).join("\n").trimEnd();
+}
+export function parseMediaText(note) {
+    const lines = ((note && note.text) || "").split("\n");
+    const index = lines.findIndex(function (l) { return mediaTextMarker(l) !== null; });
+    if (index < 0)
+        return null;
+    const marker = mediaTextMarker(lines[index]);
+    const parts = [marker.rest].concat(lines.slice(index + 1).map(function (l) { return l.trim(); })).filter(Boolean);
+    return { kind: marker.kind, text: parts.join("\n").trim() };
+}
+export function withMediaText(text, kind, mediaText) {
+    const visible = stripMediaTextBlock(text || "").trimEnd();
+    const clean = (mediaText || "").trim();
+    if (!clean)
+        return visible;
+    const marker = kind === "transcript" ? "transcript:" : "text in image:";
+    return visible ? visible + "\n\n" + marker + "\n" + clean : marker + "\n" + clean;
+}
+export function hasMediaText(note) {
+    const parsed = parseMediaText(note);
+    return !!(parsed && parsed.text.trim());
+}

@@ -7,6 +7,7 @@ import {
   type BoardNoteLike,
   type UpcomingTask,
 } from "./dashboard";
+import { stripMediaTextBlock } from "./media-text";
 
 /** Open tasks whose due date is before `today`, soonest first. */
 export function overdueTaskNotes(notes: BoardNoteLike[], today: string): UpcomingTask[] {
@@ -59,7 +60,8 @@ const RECURRENCE_WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sa
  * public/storyboard-text-tools.js for the board.
  */
 export function parseRecurrence(text: string): Recurrence | null {
-  const every = /\bevery\s+([^#\n]*)/i.exec(text);
+  const clean = stripMediaTextBlock(text);
+  const every = /\bevery\s+([^#\n]*)/i.exec(clean);
   if (every) {
     const rest = (every[1] ?? "").trim();
     const interval = /^(\d+)?\s*(days?|weeks?|months?|years?)\b/i.exec(rest);
@@ -86,7 +88,7 @@ export function parseRecurrence(text: string): Recurrence | null {
     }
     return null;
   }
-  const word = /\b(daily|weekly|monthly|yearly)\b/i.exec(text);
+  const word = /\b(daily|weekly|monthly|yearly)\b/i.exec(clean);
   if (word) {
     const units: Record<string, Recurrence> = {
       daily: { kind: "interval", amount: 1, unit: "day" },

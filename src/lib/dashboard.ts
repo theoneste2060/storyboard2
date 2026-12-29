@@ -7,6 +7,19 @@
  * `notes.title` column lands via the Lovable-managed migration.
  */
 
+import { stripMediaTextBlock } from "./media-text";
+
+export {
+  hasMediaText,
+  mediaTextKindForNote,
+  parseMediaText,
+  stripMediaTextBlock,
+  withMediaText,
+  type MediaTextKind,
+  type MediaTextNoteLike,
+  type ParsedMediaText,
+} from "./media-text";
+
 export type BoardNoteLike = {
   client_key: string;
   text?: string | null;
@@ -68,7 +81,7 @@ function firstTextLine(text: string): string {
 
 /** Display title for a note: first meaningful line, else an attachment-aware fallback. */
 export function noteTitle(note: BoardNoteLike): string {
-  const line = firstTextLine(note.text ?? "").replace(/^★\s*/, "");
+  const line = firstTextLine(stripMediaTextBlock(note.text ?? "")).replace(/^★\s*/, "");
   if (line) return line.length > 80 ? `${line.slice(0, 79)}…` : line;
   if (note.image_url || note.image_media_id) return "Image sticky";
   if (note.drawing_url || note.drawing_media_id) return "Drawing sticky";
@@ -78,7 +91,7 @@ export function noteTitle(note: BoardNoteLike): string {
 
 /** One-line preview of a note's body (skips the title line when a body follows). */
 export function noteSnippet(note: BoardNoteLike, maxLength = 140): string {
-  const lines = (note.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = stripMediaTextBlock(note.text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const body = lines.length > 1 ? lines.slice(1).join(" ") : (lines[0] ?? "");
   const collapsed = body.replace(/\s+/g, " ").trim();
   if (!collapsed) {
@@ -183,7 +196,7 @@ export function toggleTaskText(text: string): string {
 
 /** Due date written in a task sticky: `📅 YYYY-MM-DD` or `due: YYYY-MM-DD`. */
 export function parseTaskDue(note: BoardNoteLike): string | null {
-  const text = note.text ?? "";
+  const text = stripMediaTextBlock(note.text ?? "");
   const m = /📅\s*(\d{4}-\d{2}-\d{2})/.exec(text) ?? /due[:\s]*(\d{4}-\d{2}-\d{2})/i.exec(text);
   return m ? (m[1] ?? null) : null;
 }
@@ -208,7 +221,7 @@ export function upcomingTaskNotes(notes: BoardNoteLike[], today: string, days = 
 export function extractHashtags(notes: BoardNoteLike[]): { tag: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const note of notes) {
-    const found = (note.text ?? "").match(/#[\p{L}\p{N}_][\p{L}\p{N}_-]*/gu) ?? [];
+    const found = stripMediaTextBlock(note.text ?? "").match(/#[\p{L}\p{N}_][\p{L}\p{N}_-]*/gu) ?? [];
     for (const tag of new Set(found.map((t) => t.toLowerCase()))) {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }

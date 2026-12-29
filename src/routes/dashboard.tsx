@@ -15,6 +15,7 @@ import {
   saveContactToBoard,
   toggleNoteText,
   saveLinkToBoard,
+  saveNoteMediaText,
   uploadFilesToBoard,
   uploadScyllaFile,
   uploadScreenshotsToBoard,
@@ -315,13 +316,10 @@ function Dashboard() {
     if (busy) return;
     const wasImportant = isImportantNote(note);
     await toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleImportantText, {
-      done: wasImportant ? "Removed from Important." : "Marked important \u2605 \u2014 find it under Library \u2192 Important.",
-      fail: "Could not update. Try again from the board.",
-    });
+      done: wasImportant ? "Removed from Important." : "Marked important \u2605 \u2014 find it under Library \u2192 Important.", fail: "Could not update. Try again from the board." });
   }
 
-  const validActivePageId =
-    activePageId && pagesState.pages.some((pg) => pg.id === activePageId) ? activePageId : null;
+  const validActivePageId = activePageId && pagesState.pages.some((pg) => pg.id === activePageId) ? activePageId : null;
   const visibleNotes = filterNotesByPage(notes, validActivePageId, pagesState);
 
   useEffect(() => {
@@ -443,6 +441,7 @@ function Dashboard() {
             onDelete={() => void deleteNotes([reading.client_key])}
             onToggleTask={(note) => void toggleTask(note)}
             onToggleImportant={(note) => void toggleImportant(note)}
+            onSaveMediaText={(kind, value) => void saveNoteMediaText({ postBoard, setBusy, setNotice }, reading, kind, value)}
           />
         )}
 

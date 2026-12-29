@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 82 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 83 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -86,14 +86,15 @@
 - [ ] Archives
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
 
-## Tasks, search, documents, graph & AI — 6/10
+## Tasks, search, documents, graph & AI — 7/10
 
 - [x] Tasks-lite: Add Task button, ☐/☑ stickies, dashboard Tasks filter + toggle, 📅 due dates (full tasks table awaits schema)
 - [x] Reminders/notifications (due-date surfacing built; push notifications pending)
 - [x] Recurring tasks + Today brief — write `every week`, `every 2 weeks`, `weekly`, or `every Mon/Wed/Fri` in a ☐ task sticky; completing it on the dashboard spawns the next open occurrence with the due date advanced (month-end clamped, missed occurrences skipped when completing late, page assignment copied). Dashboard rows show Due today / Overdue / Due MM-DD badges and a repeat icon; the reading view shows the recurrence + next date. The **Today brief** at the top of the dashboard lists overdue tasks, due-today tasks, stickies dated today, coming-up tasks (next 7 days), and one random ★ important sticky ("Another one" reshuffles it); opt-in browser notifications (`scylla_notify`, once per overdue/due-today state per day) plus an app badge (overdue + due today) keep it visible when the tab is closed. Recurrence helpers are mirrored on the board (`public/storyboard-text-tools.js`)
 - [x] Client-side instant search (board Ctrl+K + dashboard top search)
 - [x] Server search endpoint `GET /api/search` (owner-scoped, tested); instant client search remains primary
-- [ ] OCR for images/documents (Phase 3)
+- [ ] OCR for images/documents (Phase 3) — automatic OCR still pending; manual/dictated text indexing shipped (see below)
+- [x] Searchable voice notes & screenshots — a `transcript:` block (voice) or `text in image:` block (screenshot/photo) saved on the sticky makes its spoken/shown words match dashboard search, board Ctrl+K and server search; reading view edits it with optional Web Speech dictation (typed/pasted fallback), titles/snippets strip the block, rows carry a 🔎 chip, and recurrence/due parsing ignores transcript words
 - [ ] PDF/document viewer + annotations on documents (Phase 3)
 - [x] Knowledge-graph-lite: hashtag mind map on the board (full graph needs link fields)
 - [ ] Story-Board AI assistant — panel present, disabled (Phase 4: cited sources + confirmation)

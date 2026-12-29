@@ -12,6 +12,7 @@ import {
   type DashboardAppView,
   type UploadClassification,
 } from "@/lib/dashboard";
+import { withMediaText, type MediaTextKind } from "@/lib/media-text";
 import { nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText } from "@/lib/recurrence";
 import { consumeShareTarget } from "@/lib/quick-capture";
 
@@ -91,6 +92,26 @@ export async function toggleNoteText(
   deps.setBusy(false);
   deps.setNotice(ok ? messages.done : messages.fail);
   return ok;
+}
+
+/** Save a voice transcript / image-text block onto a sticky (searchable words). */
+export async function saveNoteMediaText(
+  deps: {
+    postBoard: DashboardCreateDeps["postBoard"];
+    setBusy: (busy: boolean) => void;
+    setNotice: (notice: string | null) => void;
+  },
+  note: BoardNoteLike,
+  kind: MediaTextKind,
+  mediaText: string,
+): Promise<boolean> {
+  return toggleNoteText(deps, note, (text) => withMediaText(text, kind, mediaText), {
+    done:
+      kind === "transcript"
+        ? "Transcript saved \u2014 this voice note is now searchable by its words."
+        : "Image text saved \u2014 this sticky is now searchable by those words.",
+    fail: "Could not save the searchable text. Try again from the board.",
+  });
 }
 
 /**
