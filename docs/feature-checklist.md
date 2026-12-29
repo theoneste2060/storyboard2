@@ -52,7 +52,7 @@
 - [x] Gmail-style rows: checkbox, colour avatar, title – snippet, media icons, date
 - [x] Reading view: full sticky, image/drawing/audio playback, Duplicate, Delete→trash, Open on board
 - [x] Compose card (colour picker) saving real stickies via the board API
-- [x] Floating dock (Board/Home/Random/Images/Trash) + mobile bottom nav
+- [x] Floating dock (Messages/Drive/YouTube/Calendar/Contacts) on every signed-in page — dashboard views and the board (raised above the board bottom bar, visible on mobile board too); active-app dot follows the current view and `?page=` is preserved across jumps, including direct loads/refreshes
 - [x] Graceful states: loading / signed-out / unconfigured / error
 
 ## Sync, security & data safety — 7/9

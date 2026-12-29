@@ -88,6 +88,82 @@ function NavCount({ value }: { value?: number | null | undefined }) {
 }
 
 /**
+ * Floating app dock (Messages / Drive / YouTube / Calendar / Contacts).
+ * Rendered by the dashboard shell and standalone on the board page, so the
+ * quick switcher is available on every signed-in page. The active board
+ * page (?page=) is preserved across dock jumps.
+ */
+export function AppDock({
+  active = "none",
+  raised = false,
+  showOnMobile = false,
+}: {
+  active?: "dashboard" | "board" | "none";
+  /** Sit above the board's bottom bar instead of the viewport bottom edge. */
+  raised?: boolean;
+  /** Show below the md breakpoint too (board page has no mobile nav). */
+  showOnMobile?: boolean;
+}) {
+  // Read ?page= / ?view= after mount (not in the initializer) so a direct
+  // load or refresh — SSR renders with no window — still picks them up.
+  const [pageParam, setPageParam] = useState<string | null>(null);
+  const [current, setCurrent] = useState(() => (active === "board" ? "board" : "messages"));
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      setPageParam(params.get("page"));
+      const view = params.get("view");
+      if (view === "files") setCurrent("drive");
+      else if (view === "watch") setCurrent("youtube");
+      else if (view === "contacts") setCurrent("contacts");
+      else if (view === "calendar") setCurrent("calendar");
+      else setCurrent(window.location.pathname.startsWith("/board") ? "board" : "messages");
+    } catch {
+      /* keep the prop-based default */
+    }
+  }, []);
+  const withPage = (href: string) =>
+    pageParam ? `${href}${href.includes("?") ? "&" : "?"}page=${encodeURIComponent(pageParam)}` : href;
+  const itemClass =
+    "relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100";
+  const dot = (key: string) =>
+    current === key ? (
+      <span className="absolute -bottom-0.5 size-1 rounded-full bg-blue-600" aria-hidden="true" />
+    ) : null;
+  return (
+    <nav
+      aria-label="Quick switcher"
+      className={cn(
+        "fixed left-1/2 z-40 -translate-x-1/2 items-end gap-1 rounded-2xl border border-slate-200 bg-white/90 px-2 py-1.5 shadow-xl backdrop-blur",
+        raised ? "bottom-20 md:bottom-16" : "bottom-4",
+        showOnMobile ? "flex" : "hidden md:flex",
+      )}
+    >
+      <a href={withPage("/dashboard")} title="Messages — your inbox" className={itemClass}>
+        <BrandSvg {...MESSAGES_LOGO} label="Google Messages" /> Messages
+        {dot("messages")}
+      </a>
+      <a href={withPage("/dashboard?view=files")} title="Drive — your files" className={itemClass}>
+        <BrandSvg {...DRIVE_LOGO} label="Google Drive" /> Drive
+        {dot("drive")}
+      </a>
+      <a href={withPage("/dashboard?view=watch")} title="YouTube — watch" className={itemClass}>
+        <BrandSvg {...YOUTUBE_LOGO} label="YouTube" /> YouTube
+        {dot("youtube")}
+      </a>
+      <a href={withPage("/board?view=calendar")} title="Calendar" className={itemClass}>
+        <BrandSvg {...CALENDAR_LOGO} label="Google Calendar" /> Calendar
+        {dot("calendar")}
+      </a>
+      <a href={withPage("/dashboard?view=contacts")} title="Contacts" className={itemClass}>
+        <ContactsLogo /> Contacts
+        {dot("contacts")}
+      </a>
+    </nav>
+  );
+}
+
+/**
  * JMail/Gmail-structured shell (learned from jmail.world, built fresh):
  * white top bar with pill search, light sidebar with a Compose pill and
  * counted sections, and a floating app dock. Content is always Scylla's
@@ -112,17 +188,6 @@ export function AppShell({
 }: AppShellProps) {
   const [navOpen, setNavOpen] = useState(false);
   const [appsOpen, setAppsOpen] = useState(false);
-  // Preserve the active board page (?page=) across dock jumps so e.g. the
-  // Kilanja page keeps filtering Drive/YouTube/Calendar/Contacts.
-  const [pageParam] = useState(() => {
-    try {
-      return new URLSearchParams(window.location.search).get("page");
-    } catch {
-      return null;
-    }
-  });
-  const withPage = (href: string) =>
-    pageParam ? `${href}${href.includes("?") ? "&" : "?"}page=${encodeURIComponent(pageParam)}` : href;
   const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -344,28 +409,7 @@ export function AppShell({
         <main className="min-w-0 flex-1 pb-28 md:pb-20">{children}</main>
       </div>
 
-      {/* Floating app dock — JMail's bottom switcher, rebuilt with real actions */}
-      <nav
-        aria-label="Quick switcher"
-        className="fixed bottom-4 left-1/2 z-40 hidden -translate-x-1/2 items-end gap-1 rounded-2xl border border-slate-200 bg-white/90 px-2 py-1.5 shadow-xl backdrop-blur md:flex"
-      >
-        <a href={withPage("/dashboard")} title="Messages — your inbox" className="relative flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
-          <BrandSvg {...MESSAGES_LOGO} label="Google Messages" /> Messages
-          {active === "dashboard" && <span className="absolute -bottom-0.5 size-1 rounded-full bg-blue-600" aria-hidden="true" />}
-        </a>
-        <a href={withPage("/dashboard?view=files")} title="Drive — your files" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
-          <BrandSvg {...DRIVE_LOGO} label="Google Drive" /> Drive
-        </a>
-        <a href={withPage("/dashboard?view=watch")} title="YouTube — watch" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
-          <BrandSvg {...YOUTUBE_LOGO} label="YouTube" /> YouTube
-        </a>
-        <a href={withPage("/board?view=calendar")} title="Calendar" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
-          <BrandSvg {...CALENDAR_LOGO} label="Google Calendar" /> Calendar
-        </a>
-        <a href={withPage("/dashboard?view=contacts")} title="Contacts" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
-          <ContactsLogo /> Contacts
-        </a>
-      </nav>
+      <AppDock active={active} />
 
       {/* Mobile bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white md:hidden" aria-label="Mobile">

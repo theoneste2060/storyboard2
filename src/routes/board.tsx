@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import markup from "@/lib/storyboard-markup.html?raw";
 import { createFileRoute } from "@tanstack/react-router";
+import { AppDock } from "@/components/layout/app-shell";
 export const Route = createFileRoute("/board")({
   head: () => ({ meta: [
     { title: "Scylla" },
@@ -20,5 +21,11 @@ function Board() {
     document.body.appendChild(script);
     return () => script.remove();
   }, []);
-  return <div className="board-page" dangerouslySetInnerHTML={{ __html: markup }} />;
+  return (
+    <>
+      <div className="board-page" dangerouslySetInnerHTML={{ __html: markup }} />
+      {/* Same floating quick switcher as the dashboard, raised above the board bottom bar. */}
+      <AppDock active="board" raised showOnMobile />
+    </>
+  );
 }
