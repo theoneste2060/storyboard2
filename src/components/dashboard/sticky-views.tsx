@@ -148,7 +148,7 @@ export function ReadingView({
           <Trash2 className="size-4" aria-hidden="true" /> Delete
         </Button>
         <a
-          href="/"
+          href="/board"
           className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline"
         >
           Open on board <ArrowUpRight className="size-4" aria-hidden="true" />

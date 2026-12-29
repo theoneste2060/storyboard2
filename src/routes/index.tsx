@@ -1,24 +1,10 @@
-import { useEffect } from "react";
-import markup from "@/lib/storyboard-markup.html?raw";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+
+// Entry point: the JMail-style Command Center dashboard is the home page.
+// The freeform board lives at /board (linked from the dashboard shell).
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [
-    { title: "story-board" },
-    { name: "description", content: "Your private sticky board for notes, images, drawings and voice recordings." },
-    { property: "og:title", content: "story-board" },
-    { property: "og:description", content: "Capture your ideas on a private sticky board." },
-    { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
-  ] }),
-  component: Index,
+  beforeLoad: () => {
+    throw redirect({ to: "/dashboard" });
+  },
+  component: () => null,
 });
-function Index() {
-  useEffect(() => {
-    const script = document.createElement('script');
-    script.src = '/storyboard.js';
-    script.type = 'module';
-    document.body.appendChild(script);
-    return () => script.remove();
-  }, []);
-  return <div className="board-page" dangerouslySetInnerHTML={{ __html: markup }} />;
-}

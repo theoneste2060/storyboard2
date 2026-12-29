@@ -95,45 +95,42 @@ function Dashboard() {
 
     async function load() {
       try {
-        const me = await fetch("/api/me", { credentials: "include" });
+        // Fire all three reads concurrently: each endpoint re-checks the
+        // session server-side, so there is no ordering dependency. (Was:
+        // me -> board -> trash strictly sequential = 3 serial auth
+        // round-trips before first paint.)
+        const trashPromise = (async () => {
+          try {
+            const trash = await fetch("/api/trash", { credentials: "include" });
+            if (cancelled || !trash.ok) return;
+            const trashBody: unknown = await trash.json();
+            const trashNotes = recordField(trashBody, "notes");
+            if (!cancelled && isNoteArray(trashNotes)) setTrashCount(trashNotes.length);
+          } catch {
+            /* trash count is decorative — ignore failures */
+          }
+        })();
+        const [me, board] = await Promise.all([
+          fetch("/api/me", { credentials: "include" }),
+          fetch("/api/storyboard", { credentials: "include" }),
+        ]);
         if (cancelled) return;
-        if (me.status === 500) {
+        if (me.status === 500 || board.status === 500) {
           setStatus("unconfigured");
           return;
         }
-        if (!me.ok) {
+        if (!me.ok || !board.ok) {
           setStatus("signed-out");
           return;
         }
         const meBody: unknown = await me.json();
         const userEmail = recordField(recordField(meBody, "user"), "email");
         if (typeof userEmail === "string") setEmail(userEmail);
-
-        const board = await fetch("/api/storyboard", { credentials: "include" });
-        if (cancelled) return;
-        if (board.status === 500) {
-          setStatus("unconfigured");
-          return;
-        }
-        if (!board.ok) {
-          setStatus("signed-out");
-          return;
-        }
         const boardBody: unknown = await board.json();
         const serverNotes = recordField(boardBody, "notes");
         setNotes(isNoteArray(serverNotes) ? serverNotes : []);
         setStatus("ready");
-
-        try {
-          const trash = await fetch("/api/trash", { credentials: "include" });
-          if (!cancelled && trash.ok) {
-            const trashBody: unknown = await trash.json();
-            const trashNotes = recordField(trashBody, "notes");
-            if (isNoteArray(trashNotes)) setTrashCount(trashNotes.length);
-          }
-        } catch {
-          /* trash count is decorative — ignore failures */
-        }
+        void trashPromise;
       } catch {
         if (!cancelled) setStatus("error");
       }
@@ -336,7 +333,7 @@ function Dashboard() {
             </CardHeader>
             <CardContent>
               <Button asChild>
-                <a href="/">
+                <a href="/board">
                   <Lock className="size-4" aria-hidden="true" /> Go to the keypad
                 </a>
               </Button>
@@ -356,7 +353,7 @@ function Dashboard() {
             </CardHeader>
             <CardContent>
               <Button asChild>
-                <a href="/">Unlock on the keypad</a>
+                <a href="/board">Unlock on the keypad</a>
               </Button>
             </CardContent>
           </Card>
@@ -370,7 +367,7 @@ function Dashboard() {
             </CardHeader>
             <CardContent>
               <Button asChild variant="outline">
-                <a href="/">Open the board</a>
+                <a href="/board">Open the board</a>
               </Button>
             </CardContent>
           </Card>
@@ -562,7 +559,7 @@ function Dashboard() {
                   {notes.length === 0 ? (
                     <>
                       No stickies yet — press <strong>New sticky</strong> or{" "}
-                      <a href="/" className="font-medium text-blue-700 hover:underline">add one on the board</a>.
+                      <a href="/board" className="font-medium text-blue-700 hover:underline">add one on the board</a>.
                     </>
                   ) : (
                     "No stickies match. Clear the search or pick another filter."

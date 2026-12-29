@@ -35,10 +35,10 @@ export async function storyboardApi(request: Request): Promise<Response> {
       const result = code ? await supabase.auth.exchangeCodeForSession(code) : hash ? await supabase.auth.verifyOtp({ token_hash: hash, type: 'email' }) : null;
       if (result && !result.error && result.data.user?.email?.toLowerCase() !== BOARD_EMAIL) {
         await supabase.auth.signOut();
-        headers.set('Location', '/?auth=error');
+        headers.set('Location', '/board?auth=error');
         return new Response(null, { status: 303, headers });
       }
-      headers.set('Location', result && !result.error ? '/' : '/?auth=error');
+      headers.set('Location', result && !result.error ? '/dashboard' : '/board?auth=error');
       return new Response(null, { status: 303, headers });
     }
     const bodyText = request.method === 'POST' ? await request.text() : '';

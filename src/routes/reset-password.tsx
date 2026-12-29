@@ -63,7 +63,7 @@ function ResetPassword() {
         <button type="submit" disabled={busy}>{busy ? 'Updating…' : 'Save keypad password'}</button>
       </form>}
       <p role="status">{message}</p>
-      <Link to="/" reloadDocument>Return to keypad</Link>
+      <Link to="/board" reloadDocument>Return to keypad</Link>
     </div>
   </main>;
 }

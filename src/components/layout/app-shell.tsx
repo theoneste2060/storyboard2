@@ -158,7 +158,7 @@ export function AppShell({
               </span>
             </button>
             <a
-              href="/"
+              href="/board"
               title="Sync settings live on the board"
               aria-label="Open board sync settings"
               className="rounded-full p-2.5 text-slate-700 hover:bg-slate-100"
@@ -186,11 +186,11 @@ export function AppShell({
                     Command Center
                     {active === "dashboard" && <span className="ml-auto size-2 rounded-full bg-blue-600" aria-label="current" />}
                   </Link>
-                  <a href="/" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100">
+                  <a href="/board" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100">
                     <StickyNote className="size-5 text-slate-600" aria-hidden="true" />
                     Freeform board
                   </a>
-                  <a href="/" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100">
+                  <a href="/board" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100">
                     <Trash2 className="size-5 text-slate-600" aria-hidden="true" />
                     Trash
                     {trashCount !== undefined && trashCount !== null && (
@@ -253,10 +253,10 @@ export function AppShell({
               <ListChecks className="size-5 shrink-0" aria-hidden="true" /> Tasks ☐
               <NavCount value={taskCount} />
             </button>
-            <a href="/" className={navItemClass(active === "board")}>
+            <a href="/board" className={navItemClass(active === "board")}>
               <StickyNote className="size-5 shrink-0" aria-hidden="true" /> Freeform board
             </a>
-            <a href="/" className={navItemClass(false)}>
+            <a href="/board" className={navItemClass(false)}>
               <Trash2 className="size-5 shrink-0" aria-hidden="true" /> Trash
               <NavCount value={trashCount} />
             </a>
@@ -314,7 +314,7 @@ export function AppShell({
         aria-label="Quick switcher"
         className="fixed bottom-4 left-1/2 z-40 hidden -translate-x-1/2 items-end gap-1 rounded-2xl border border-slate-200 bg-white/90 px-2 py-1.5 shadow-xl backdrop-blur md:flex"
       >
-        <a href="/" title="Freeform board" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href="/board" title="Freeform board" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <StickyNote className="size-5" aria-hidden="true" /> Board
         </a>
         <Link
@@ -344,7 +344,7 @@ export function AppShell({
         >
           <ImageIcon className="size-5" aria-hidden="true" /> Images
         </button>
-        <a href="/" title="Trash (on the board)" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
+        <a href="/board" title="Trash (on the board)" className="flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10px] font-medium text-slate-600 hover:bg-slate-100">
           <Trash2 className="size-5" aria-hidden="true" /> Trash
         </a>
       </nav>
@@ -361,7 +361,7 @@ export function AppShell({
           >
             <LayoutDashboard className="size-5" aria-hidden="true" /> Home
           </Link>
-          <a href="/" className="flex flex-col items-center gap-1 py-2.5 text-slate-500">
+          <a href="/board" className="flex flex-col items-center gap-1 py-2.5 text-slate-500">
             <StickyNote className="size-5" aria-hidden="true" /> Board
           </a>
           <button type="button" onClick={onCompose} className="flex flex-col items-center gap-1 py-2.5 text-slate-500">
