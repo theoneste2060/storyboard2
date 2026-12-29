@@ -78,31 +78,52 @@ function LoginPage() {
   }
 
   const inputClass =
-    "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
+    "w-full rounded-xl border border-white/40 bg-white/20 px-3.5 py-2.5 text-sm text-white shadow-inner outline-none backdrop-blur-md placeholder:text-white/60 focus:border-white/70 focus:bg-white/25 focus:ring-2 focus:ring-white/30";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#f8fafd] px-4 py-10">
-      <div className="w-full max-w-sm">
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#3d6b22] px-4 py-10">
+      {/* Scenic backdrop: Bigogwe hills — the board's default photo background,
+          so the login already feels like home. Fixed cover layer + a soft
+          gradient for text legibility. */}
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-cover bg-center bg-no-repeat"
+        style={{ backgroundImage: "url('/images/bigogwe.jpg')" }}
+      />
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/5 to-slate-950/40"
+      />
+      <p className="fixed bottom-3 right-4 z-10 text-xs text-white/75">
+        Bigogwe hills, Nyabihu · Photo: RwandaTrip
+      </p>
+
+      <div className="relative z-10 w-full max-w-sm">
         <div className="text-center">
-          <p className="text-3xl font-bold tracking-tight text-slate-900">Scylla</p>
-          <p className="mt-1 text-sm text-slate-500">Your private sticky board</p>
+          <p className="text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+            Scylla
+          </p>
+          <p className="mt-1 text-sm text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">
+            Your private sticky board
+          </p>
         </div>
 
+        {/* Glassmorphism card: translucent white, blur + saturation over the photo */}
         <form
           onSubmit={(e) => void submit(e)}
-          className="mt-6 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
+          className="mt-6 rounded-[28px] border border-white/35 bg-gradient-to-br from-white/25 to-white/10 p-6 shadow-[0_8px_40px_rgba(0,0,0,0.28)] backdrop-blur-xl backdrop-saturate-150"
         >
-          <h1 className="flex items-center gap-2 text-lg font-semibold text-slate-900">
-            <Lock className="size-5 text-blue-700" aria-hidden="true" />
+          <h1 className="flex items-center gap-2 text-lg font-semibold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.35)]">
+            <Lock className="size-5 text-white" aria-hidden="true" />
             {mode === "login" ? "Sign in" : "Create your account"}
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-white/85">
             {mode === "login"
               ? "Everything on this board is private — sign in to continue."
               : "One account protects your dashboard, board and files."}
           </p>
 
-          <label className="mt-5 block text-sm font-medium text-slate-700" htmlFor="login-email">
+          <label className="mt-5 block text-sm font-medium text-white/95" htmlFor="login-email">
             Email
           </label>
           <input
@@ -116,7 +137,7 @@ function LoginPage() {
             placeholder="you@example.com"
           />
 
-          <label className="mt-4 block text-sm font-medium text-slate-700" htmlFor="login-password">
+          <label className="mt-4 block text-sm font-medium text-white/95" htmlFor="login-password">
             Password
           </label>
           <input
@@ -131,7 +152,10 @@ function LoginPage() {
           />
 
           {error && (
-            <p role="alert" className="mt-4 rounded-xl bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+            <p
+              role="alert"
+              className="mt-4 rounded-xl border border-red-200/40 bg-red-500/25 px-3.5 py-2.5 text-sm text-red-50 backdrop-blur-md"
+            >
               {error}
             </p>
           )}
@@ -139,7 +163,7 @@ function LoginPage() {
           <button
             type="submit"
             disabled={busy}
-            className="mt-5 w-full rounded-full bg-[#1a73e8] py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#0b57d0] disabled:opacity-60"
+            className="mt-5 w-full rounded-full bg-[#1a73e8]/90 py-2.5 text-sm font-medium text-white shadow-[0_4px_18px_rgba(26,115,232,0.45)] backdrop-blur-md transition-colors hover:bg-[#0b57d0]/95 disabled:opacity-60"
           >
             {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
           </button>
@@ -151,19 +175,19 @@ function LoginPage() {
                 setMode(mode === "login" ? "signup" : "login");
                 setError(null);
               }}
-              className="font-medium text-blue-700 hover:underline"
+              className="font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.4)] hover:underline"
             >
               {mode === "login" ? "Create an account" : "I already have an account"}
             </button>
             {mode === "login" && (
-              <a href="/reset-password" className="text-slate-500 hover:underline">
+              <a href="/reset-password" className="text-white/80 drop-shadow-[0_1px_4px_rgba(0,0,0,0.4)] hover:underline">
                 Forgot password?
               </a>
             )}
           </div>
         </form>
 
-        <p className="mt-4 text-center text-xs text-slate-400">
+        <p className="mt-4 text-center text-xs text-white/80 drop-shadow-[0_1px_6px_rgba(0,0,0,0.55)]">
           Protected by your account — the board, dashboard and API all require sign-in.
         </p>
       </div>
