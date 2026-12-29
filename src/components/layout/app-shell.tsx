@@ -22,6 +22,9 @@ import {
   X,
 } from "lucide-react";
 
+import { QuickCapture } from "@/components/layout/quick-capture";
+import { InstallAppButton } from "@/components/layout/pwa-install";
+
 import type { BoardPage } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
 
@@ -40,6 +43,8 @@ type AppShellProps = {
   activeFilter?: ShellFilter;
   /** Which app page is open (?view=), used to highlight the Apps menu. */
   activeAppView?: string | null | undefined;
+  /** Quick-capture card submit (press N anywhere; see QuickCapture). */
+  onQuickCapture?: (text: string, date: string) => boolean | void | Promise<boolean | void>;
   /** Dock dice button (JMail's "Random Page" analog). */
   noteCount?: number | undefined;
   imageCount?: number | undefined;
@@ -251,6 +256,7 @@ export function AppShell({
   onFilter,
   activeFilter,
   activeAppView,
+  onQuickCapture,
   noteCount,
   imageCount,
   taskCount,
@@ -436,6 +442,7 @@ export function AppShell({
           <div className="px-3 pb-2 pt-3">
             <button
               type="button"
+              title="New sticky — or press N anywhere to quick-capture"
               onClick={onCompose}
               className="flex w-full items-center gap-3 rounded-full bg-[#c2e7ff] px-5 py-3.5 text-[15px] font-medium text-slate-800 shadow-sm transition hover:shadow-md"
             >
@@ -590,6 +597,7 @@ export function AppShell({
                 : ""}
             </p>
           </div>
+          <InstallAppButton />
         </aside>
 
         {/* Main pane */}
@@ -597,6 +605,7 @@ export function AppShell({
       </div>
 
       <AppDock active={active} />
+      {onQuickCapture && <QuickCapture onSubmit={onQuickCapture} />}
 
       {/* Mobile bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white md:hidden" aria-label="Mobile">

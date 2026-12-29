@@ -110,6 +110,39 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             }, 100);
         }
     }
+    function focusCreatedNote(n) {
+        let tries = 0;
+        let focusedOnce = false;
+        const timer = setInterval(function () {
+            const ta = board.querySelector('.note[data-key="' + n.client_key + '"] textarea');
+            if (ta && document.activeElement !== ta) {
+                if (focusedOnce && document.activeElement !== document.body) {
+                    clearInterval(timer);
+                    return;
+                }
+                ta.focus();
+            }
+            if (ta && document.activeElement === ta)
+                focusedOnce = true;
+            tries += 1;
+            if (tries > 30)
+                clearInterval(timer);
+        }, 100);
+    }
+    // Quick capture card (React; press N / Alt+N on any page) posts here.
+    window.addEventListener("scylla:quick-add", function (event) {
+        if (!addTemplateNote)
+            return;
+        const detail = (event && event.detail) || {};
+        const text = String(detail.text || "").trim();
+        if (!text)
+            return;
+        const n = addTemplateNote({ text: text, date: detail.date || undefined });
+        if (n) {
+            jumpToFreeform(n);
+            focusCreatedNote(n);
+        }
+    });
     function jumpToFreeform(n) {
         setView("freeform");
         const scale = boardScale ? boardScale() : 1;

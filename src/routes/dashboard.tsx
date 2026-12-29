@@ -19,6 +19,7 @@ import {
   uploadScreenshotsToBoard,
   type DashboardCreateDeps,
   promptNewPageName,
+  readInitialUrlParams,
   submitComposeSticky,
 } from "@/lib/dashboard-create";
 import { cn } from "@/lib/utils";
@@ -37,7 +38,6 @@ import {
   noteHasImage,
   noteTitle,
   pageNoteCounts,
-  parseAppView,
   parseTaskNote,
   type MediaFilter,
   type SortMode,
@@ -69,14 +69,6 @@ export const Route = createFileRoute("/dashboard")({
 type LoadStatus = "loading" | "ready" | "signed-out" | "unconfigured" | "error";
 type Tab = "all" | "images";
 
-function initialSearchParam(name: string): string | null {
-  try {
-    return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get(name);
-  } catch {
-    return null;
-  }
-}
-
 const PAGE_SIZE = 25;
 function Dashboard() {
   const [status, setStatus] = useState<LoadStatus>("loading");
@@ -104,12 +96,12 @@ function Dashboard() {
   const [appView, setAppView] = useState<DashboardAppView | null>(null);
   const [activePageId, setActivePageId] = useState<string | null>(null);
   useEffect(() => {
-    const tabParam = initialSearchParam("tab");
-    if (tabParam === "images") setTab("images");
-    const filterParam = initialSearchParam("filter");
-    if (filterParam && isMediaFilter(filterParam)) setMediaFilter(filterParam);
-    setAppView(parseAppView(initialSearchParam("view")));
-    setActivePageId(initialSearchParam("page"));
+    const initial = readInitialUrlParams();
+    if (initial.tab === "images") setTab("images");
+    if (initial.filter && isMediaFilter(initial.filter)) setMediaFilter(initial.filter);
+    setAppView(initial.appView);
+    setActivePageId(initial.pageId);
+    if (initial.sharedText) { setComposeText(initial.sharedText); setComposeOpen(true); }
   }, []);
   const handleActivePageChange = useCallback((pageId: string | null) => {
     setActivePageId(pageId);
@@ -408,6 +400,8 @@ function Dashboard() {
       active="dashboard"
       activeFilter={activeFilter}
       activeAppView={appView}
+      onQuickCapture={async (text, date) =>
+        busy || status !== "ready" ? false : submitComposeSticky({ ...createDeps(), setBusy, setNotice }, text, composeColor, date)}
       searchValue={query}
       onSearchChange={(value) => {
         setQuery(value);

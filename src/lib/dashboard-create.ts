@@ -5,10 +5,13 @@ import {
   driveFileText,
   fallbackMimeForName,
   noteToPayload,
+  parseAppView,
   type BoardNoteLike,
   type ContactInput,
+  type DashboardAppView,
   type UploadClassification,
 } from "@/lib/dashboard";
+import { consumeShareTarget } from "@/lib/quick-capture";
 
 /**
  * Creating stickies from the dashboard (compose, Drive uploads, screenshots,
@@ -32,7 +35,37 @@ export type UploadedScyllaFile = {
 export type StickyMediaFields = {
   image_media_id?: number | null;
   audio_media_id?: number | null;
+  // Overrides the today date quick-capture notes are built with.
+  date?: string | null;
 };
+
+export type InitialUrlParams = {
+  tab: string | null;
+  filter: string | null;
+  appView: DashboardAppView | null;
+  pageId: string | null;
+  sharedText: string;
+};
+
+/**
+ * Initial dashboard URL params, read once on mount (the route initializes
+ * the same fields to SSR-safe defaults so hydration matches). Also consumes
+ * the PWA share-target params into `sharedText` (cleaning the URL).
+ */
+export function readInitialUrlParams(): InitialUrlParams {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      tab: params.get("tab"),
+      filter: params.get("filter"),
+      appView: parseAppView(params.get("view")),
+      pageId: params.get("page"),
+      sharedText: consumeShareTarget(),
+    };
+  } catch {
+    return { tab: null, filter: null, appView: null, pageId: null, sharedText: "" };
+  }
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -211,10 +244,11 @@ export async function submitComposeSticky(
   },
   text: string,
   color: string,
+  date?: string,
 ): Promise<boolean> {
   deps.setBusy(true);
   deps.setNotice(null);
-  const key = await createDashboardSticky(deps, text, {}, color);
+  const key = await createDashboardSticky(deps, text, date ? { date } : {}, color);
   deps.setBusy(false);
   if (key)
     deps.setNotice("Saved to your board. It will appear on the visual board.");

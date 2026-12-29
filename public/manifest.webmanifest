@@ -7,27 +7,36 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#2b3a4a",
-  "theme_color": "#22303f",
+  "background_color": "#f8fafd",
+  "theme_color": "#1a73e8",
   "categories": [
     "productivity",
     "utilities"
   ],
+  "share_target": {
+    "action": "/dashboard",
+    "method": "GET",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
+  },
   "icons": [
     {
-      "src": "/__l5e/assets-v1/f968eb70-ac7f-48ee-a2c5-ef71cbf8e342/icon-192.png",
+      "src": "/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/__l5e/assets-v1/cc691f33-24bf-481c-8448-f8ab7bfbee33/icon-512.png",
+      "src": "/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/__l5e/assets-v1/6637a038-0c38-41cd-8b36-5c5d0361dedc/icon-maskable-512.png",
+      "src": "/icons/icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"

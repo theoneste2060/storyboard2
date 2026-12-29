@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 79 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 80 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -111,11 +111,12 @@
 - [x] Board tools icons-only with names on hover, grouped Google-Docs-style with dividers (create / data / settings on header; views / search / tags+pages / filters on toolbar) — CSS tooltips + aria-labels, mobile-friendly
 - [x] Sidebar **Apps** dropdown links every useful page (Messages, Drive, YouTube, Calendar, Contacts) with brand icons, active-page pill highlight (SSR-safe mount gate) and `?page=` preserved across jumps
 
-## Mobile, PWA & production — 9/10
+## Mobile, PWA & production — 10/11
 
 - [x] Mobile board + dashboard layouts verified by screenshot (390px)
 - [x] Pending local copy works offline (board restore without server)
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
+- [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
 - [x] Tests: 106/106 pass (13 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)

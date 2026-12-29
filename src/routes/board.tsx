@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import markup from "@/lib/storyboard-markup.html?raw";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppDock } from "@/components/layout/app-shell";
+import { QuickCapture } from "@/components/layout/quick-capture";
 export const Route = createFileRoute("/board")({
   head: () => ({ meta: [
     { title: "Scylla" },
@@ -26,6 +27,12 @@ function Board() {
       <div className="board-page" dangerouslySetInnerHTML={{ __html: markup }} />
       {/* Same floating quick switcher as the dashboard, raised above the board bottom bar. */}
       <AppDock active="board" raised showOnMobile />
+      <QuickCapture
+        onSubmit={(text, date) => {
+          window.dispatchEvent(new CustomEvent("scylla:quick-add", { detail: { text, date } }));
+          return true;
+        }}
+      />
     </>
   );
 }
