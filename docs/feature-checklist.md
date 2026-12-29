@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 83 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 84 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -86,7 +86,7 @@
 - [ ] Archives
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
 
-## Tasks, search, documents, graph & AI — 7/10
+## Tasks, search, documents, graph & AI — 8/10
 
 - [x] Tasks-lite: Add Task button, ☐/☑ stickies, dashboard Tasks filter + toggle, 📅 due dates (full tasks table awaits schema)
 - [x] Reminders/notifications (due-date surfacing built; push notifications pending)
@@ -98,7 +98,7 @@
 - [ ] PDF/document viewer + annotations on documents (Phase 3)
 - [x] Knowledge-graph-lite: hashtag mind map on the board (full graph needs link fields)
 - [ ] Story-Board AI assistant — panel present, disabled (Phase 4: cited sources + confirmation)
-- [ ] Journal / memory archive
+- [x] Journal / memory archive — dedicated Journal page (`/dashboard?view=journal`, in the dock + Apps sidebar): one dated entry per day saved as a `📔 Journal — YYYY-MM-DD` + `journal:` marker sticky (prompts seeded; edits update the same sticky), entries from the board's 📔 Journal template recognised too, month-by-month memory archive, and an "On this day" resurfacing strip for same-day entries from earlier years
 - [ ] Collaboration, sharing, invites (by design: private single-user V1)
 
 ## Google-app dashboard & cross-app tags (new request) — 10/10

@@ -6,6 +6,7 @@ import {
   Image as ImageIcon,
   Inbox,
   LayoutDashboard,
+  BookOpen,
   LayoutGrid,
   ListChecks,
   Lock,
@@ -147,7 +148,7 @@ function SidebarSection({
 }
 
 /**
- * Floating app dock (Messages / Drive / YouTube / Calendar / Contacts).
+ * Floating app dock (Messages / Drive / YouTube / Calendar / Contacts / Journal).
  * Rendered by the dashboard shell and standalone on the board page, so the
  * quick switcher is available on every signed-in page. The active board
  * page (?page=) is preserved across dock jumps.
@@ -176,6 +177,7 @@ export function AppDock({
       else if (view === "files") setCurrent("drive");
       else if (view === "watch") setCurrent("youtube");
       else if (view === "contacts") setCurrent("contacts");
+      else if (view === "journal") setCurrent("journal");
       else if (view === "calendar") setCurrent("calendar");
       else setCurrent(window.location.pathname.startsWith("/board") ? "board" : "messages");
     } catch {
@@ -235,6 +237,10 @@ export function AppDock({
       <a href={withPage("/dashboard?view=contacts")} title="Contacts" className={itemClass}>
         <ContactsLogo /> Contacts
         {dot("contacts")}
+      </a>
+      <a href={withPage("/dashboard?view=journal")} title="Journal — daily entries" className={itemClass}>
+        <BookOpen className="size-6 text-[#9334e6]" aria-label="Journal" aria-hidden="true" /> Journal
+        {dot("journal")}
       </a>
     </nav>
   );
@@ -508,6 +514,9 @@ export function AppShell({
               </a>
               <a href={withPage("/dashboard?view=contacts")} title="Contacts — saved people" className={navItemClass(currentApp === "contacts")}>
                 <ContactsLogo className="size-5" /> Contacts
+              </a>
+              <a href={withPage("/dashboard?view=journal")} title="Journal — daily entries & memory archive" className={navItemClass(currentApp === "journal")}>
+                <BookOpen className="size-5 shrink-0 text-[#9334e6]" aria-hidden="true" /> Journal
               </a>
             </nav>
           </SidebarSection>

@@ -288,10 +288,10 @@ export function noteHasAudio(note: BoardNoteLike): boolean {
   return !!(note.audio_url || note.audio_media_id);
 }
 
-export type DashboardAppView = "files" | "watch" | "contacts" | "messages";
+export type DashboardAppView = "files" | "watch" | "contacts" | "messages" | "journal";
 
 export function parseAppView(value: unknown): DashboardAppView | null {
-  return value === "files" || value === "watch" || value === "contacts" || value === "messages" ? value : null;
+  return value === "files" || value === "watch" || value === "contacts" || value === "messages" || value === "journal" ? value : null;
 }
 
 /** Notes carrying any media attachment (Drive-like file library). */
@@ -381,6 +381,86 @@ export function contactNotes(notes: BoardNoteLike[]): ContactNote[] {
     .map(parseContactNote)
     .filter((c): c is ContactNote => c !== null)
     .toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+/* ---------------- Journal entries (one dated diary sticky per day) ----------------
+ * A journal entry is a sticky whose first line is a `📔 Journal — YYYY-MM-DD`
+ * heading plus a `journal:` marker line (same text-marker convention as
+ * contacts). Entries made from the board's 📔 Journal template (heading
+ * only, no marker) are recognised too and dated by the sticky's own date.
+ * The Journal page archives entries month by month. */
+
+export type JournalEntry = { key: string; dateISO: string; body: string; note: BoardNoteLike };
+
+const JOURNAL_HEADING = /^(?:📔\s*)?Journal\s*(?:[-—:]\s*(.*))?$/i;
+const JOURNAL_MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const JOURNAL_MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const JOURNAL_WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export const JOURNAL_TEMPLATE_BODY = "Today I noticed:\nGrateful for:";
+
+export function parseJournalNote(note: BoardNoteLike): JournalEntry | null {
+  const lines = (note.text ?? "").split(/\r?\n/);
+  const headingIndex = lines.findIndex((l) => JOURNAL_HEADING.test(l.trim()));
+  const markerIndex = lines.findIndex((l) => l.trim().toLowerCase() === "journal:");
+  if (headingIndex < 0 && markerIndex < 0) return null;
+  const headingLine = headingIndex >= 0 ? (lines[headingIndex] ?? "") : "";
+  const headingDate = /\d{4}-\d{2}-\d{2}/.exec(headingLine)?.[0] ?? null;
+  const dateISO = note.date && /^\d{4}-\d{2}-\d{2}$/.test(note.date) ? note.date : headingDate;
+  if (!dateISO) return null;
+  const start = markerIndex >= 0 ? markerIndex : headingIndex;
+  return { key: note.client_key, dateISO, body: lines.slice(start + 1).join("\n").trim(), note };
+}
+
+export function journalEntryText(body: string, dateISO: string): string {
+  const clean = body.trim();
+  return clean ? `📔 Journal — ${dateISO}\njournal:\n${clean}` : `📔 Journal — ${dateISO}\njournal:`;
+}
+
+/** All journal entries, newest first. */
+export function journalEntries(notes: BoardNoteLike[]): JournalEntry[] {
+  return notes
+    .flatMap((n) => {
+      const entry = parseJournalNote(n);
+      return entry ? [entry] : [];
+    })
+    .toSorted((a, b) => b.dateISO.localeCompare(a.dateISO));
+}
+
+export function journalForDate(entries: JournalEntry[], dateISO: string): JournalEntry | null {
+  return entries.find((e) => e.dateISO === dateISO) ?? null;
+}
+
+export type JournalMonthGroup = { month: string; label: string; entries: JournalEntry[] };
+
+/** Entries grouped by YYYY-MM for the memory archive, newest month first. */
+export function journalByMonth(entries: JournalEntry[]): JournalMonthGroup[] {
+  const groups = new Map<string, JournalEntry[]>();
+  for (const entry of entries) {
+    const month = entry.dateISO.slice(0, 7);
+    groups.set(month, [...(groups.get(month) ?? []), entry]);
+  }
+  return [...groups.entries()]
+    .map(([month, list]) => ({
+      month,
+      label: `${JOURNAL_MONTHS[Number(month.slice(5, 7)) - 1] ?? month} ${month.slice(0, 4)}`,
+      entries: list,
+    }))
+    .toSorted((a, b) => b.month.localeCompare(a.month));
+}
+
+/** Entries from the same month/day in earlier years ("on this day"). */
+export function onThisDayEntries(entries: JournalEntry[], todayISO: string): JournalEntry[] {
+  return entries.filter((e) => e.dateISO.slice(5) === todayISO.slice(5) && e.dateISO < todayISO);
+}
+
+export function formatJournalDate(dateISO: string): string {
+  const d = new Date(`${dateISO}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return dateISO;
+  return `${JOURNAL_WEEKDAYS_SHORT[d.getUTCDay()] ?? ""}, ${JOURNAL_MONTHS_SHORT[d.getUTCMonth()] ?? ""} ${d.getUTCDate()}, ${d.getUTCFullYear()}`;
 }
 
 /* ---------------- Board pages (shared with the freeform board) ----------------

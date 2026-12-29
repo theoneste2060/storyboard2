@@ -6,6 +6,7 @@ import { AppShell, type ShellFilter } from "@/components/layout/app-shell";
 import { ComposeCard, ReadingView, StickyRow } from "@/components/dashboard/sticky-views";
 import { FilesView, MessagesView, PagesChipsRow, WatchView } from "@/components/dashboard/google-app-views";
 import { ContactsView } from "@/components/dashboard/contacts-view";
+import { JournalView } from "@/components/dashboard/journal-view";
 import { InboxToolbar, OverviewBanner, StatusCards } from "@/components/dashboard/dashboard-sections";
 import { TodayBrief } from "@/components/dashboard/today-brief";
 import { useBoardPages } from "@/components/dashboard/use-board-pages";
@@ -15,6 +16,7 @@ import {
   saveContactToBoard,
   toggleNoteText,
   saveLinkToBoard,
+  saveJournalEntry,
   saveNoteMediaText,
   uploadFilesToBoard,
   uploadScyllaFile,
@@ -306,9 +308,7 @@ function Dashboard() {
     if (busy) return;
     const wasDone = parseTaskNote(note)?.done ?? false;
     const ok = await toggleNoteText({ postBoard, setBusy, setNotice }, note, toggleTaskText, {
-      done: "Task updated.",
-      fail: "Could not update the task. Try again from the board.",
-    });
+      done: "Task updated.", fail: "Could not update the task. Try again from the board." });
     if (ok && !wasDone) await spawnNextOccurrence({ ...createDeps(), setNotice }, note, localDateString(), assignToPage, pagesState.assignments);
   }
 
@@ -434,11 +434,8 @@ function Dashboard() {
 
         {status === "ready" && reading && (
           <ReadingView
-            note={reading}
-            busy={busy}
-            onBack={() => setReadingKey(null)}
-            onDuplicate={() => void duplicateNote(reading)}
-            onDelete={() => void deleteNotes([reading.client_key])}
+            note={reading} busy={busy} onBack={() => setReadingKey(null)}
+            onDuplicate={() => void duplicateNote(reading)} onDelete={() => void deleteNotes([reading.client_key])}
             onToggleTask={(note) => void toggleTask(note)}
             onToggleImportant={(note) => void toggleImportant(note)}
             onSaveMediaText={(kind, value) => void saveNoteMediaText({ postBoard, setBusy, setNotice }, reading, kind, value)}
@@ -496,17 +493,17 @@ function Dashboard() {
 
         {status === "ready" && !reading && appView === "contacts" && (
           <ContactsView
-            notes={visibleNotes}
-            onBack={() => setAppView(null)}
-            onTag={(tag) => {
-              setQuery(tag);
-              setPage(0);
-              setAppView(null);
-            }}
-            onAddContact={(input) => void handleAddContact(input)}
-            onDeleteContact={(key) => void deleteNotes([key])}
-            onOpen={(note) => setReadingKey(note.client_key)}
-            busy={busy}
+            notes={visibleNotes} onBack={() => setAppView(null)}
+            onTag={(tag) => { setQuery(tag); setPage(0); setAppView(null); }}
+            onAddContact={(input) => void handleAddContact(input)} onDeleteContact={(key) => void deleteNotes([key])}
+            onOpen={(note) => setReadingKey(note.client_key)} busy={busy}
+          />
+        )}
+
+        {status === "ready" && !reading && appView === "journal" && (
+          <JournalView
+            notes={visibleNotes} today={localDateString()} busy={busy} onBack={() => setAppView(null)}
+            onSaveEntry={(key, dateISO, body) => void saveJournalEntry({ ...createDeps(), setBusy, setNotice }, key ? notes.find((n) => n.client_key === key) ?? null : null, dateISO, body)}
           />
         )}
 

@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   contactGroups,
+  formatJournalDate,
+  journalByMonth,
+  journalEntries,
+  journalEntryText,
+  journalForDate,
+  onThisDayEntries,
+  parseJournalNote,
   contactNoteText,
   contactNotes,
   isImportantNote,
@@ -353,6 +360,7 @@ describe("recurring tasks", () => {
 });
 
 const mk = (client_key: string, text: string, date: string | null = null): BoardNoteLike => ({ client_key, text, date });
+const mkJ = (client_key: string, text: string, date: string | null = null): BoardNoteLike => ({ client_key, text, date });
 
 describe("today brief buckets", () => {
 
@@ -420,5 +428,41 @@ describe("searchable media text", () => {
 
   it("ignores recurrence words spoken only in a transcript", () => {
     expect(parseRecurrence("\u2610 Gym 📅 2026-12-29\n\ntranscript:\nevery week I said")).toBeNull();
+  });
+});
+
+describe("journal entries", () => {
+
+  it("parses canonical entries and round-trips the builder", () => {
+    const text = journalEntryText("Saw zebras at dawn\nGrateful for rain", "2026-12-29");
+    expect(text).toBe("📔 Journal \u2014 2026-12-29\njournal:\nSaw zebras at dawn\nGrateful for rain");
+    expect(parseJournalNote(mkJ("j1", text, "2026-12-29"))).toMatchObject({ key: "j1", dateISO: "2026-12-29", body: "Saw zebras at dawn\nGrateful for rain" });
+  });
+
+  it("recognises board-template entries dated by the sticky date", () => {
+    const entry = parseJournalNote(mkJ("j2", "Journal \u2014 \nToday I noticed:\nSaw zebras", "2026-12-28"));
+    expect(entry?.dateISO).toBe("2026-12-28");
+    expect(entry?.body).toBe("Today I noticed:\nSaw zebras");
+  });
+
+  it("falls back to the heading date and rejects lookalikes", () => {
+    expect(parseJournalNote(mkJ("j3", "📔 Journal \u2014 2025-12-29\njournal:\nlast year"))?.dateISO).toBe("2025-12-29");
+    expect(parseJournalNote(mkJ("x", "Journal of my travels\nlots of text", "2026-01-01"))).toBeNull();
+    expect(parseJournalNote(mkJ("y", "\u2610 Journal tasks today", "2026-01-01"))).toBeNull();
+  });
+
+  it("groups the archive by month, newest first, with today + on-this-day helpers", () => {
+    const list = journalEntries([
+      mkJ("a", journalEntryText("nov", "2026-11-15"), "2026-11-15"),
+      mkJ("b", journalEntryText("dec", "2026-12-01"), "2026-12-01"),
+      mkJ("c", journalEntryText("last dec", "2025-12-29"), "2025-12-29"),
+      mkJ("x", "not a journal", "2026-12-01"),
+    ]);
+    expect(list.map((e) => e.key)).toEqual(["b", "a", "c"]);
+    expect(journalForDate(list, "2026-12-01")?.key).toBe("b");
+    expect(journalForDate(list, "2026-12-29")).toBeNull();
+    expect(journalByMonth(list).map((g) => g.label)).toEqual(["December 2026", "November 2026", "December 2025"]);
+    expect(onThisDayEntries(list, "2026-12-29").map((e) => e.key)).toEqual(["c"]);
+    expect(formatJournalDate("2026-12-29")).toBe("Tue, Dec 29, 2026");
   });
 });

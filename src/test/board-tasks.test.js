@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   hasMediaText,
+  journalEntryText,
+  parseJournalNote,
   parseTask,
   toggleTaskText,
   nextRecurrenceDate,
@@ -177,5 +179,13 @@ describe("kanban drag & drop", () => {
     notesCol.fire("drop");
     expect(notesCol.classList.contains("drop-target")).toBe(false);
     expect(toggled).toEqual([]);
+  });
+});
+
+describe("board journal helpers (mirror)", () => {
+  it("parses canonical and template entries like the dashboard", () => {
+    expect(parseJournalNote({ client_key: "j", date: "2026-12-29", text: journalEntryText("zebras", "2026-12-29") })?.body).toBe("zebras");
+    expect(parseJournalNote({ client_key: "t", date: "2026-12-28", text: "Journal \u2014 \njournal:\nToday I noticed:" })?.dateISO).toBe("2026-12-28");
+    expect(parseJournalNote({ client_key: "x", date: "2026-01-01", text: "Trip notes" })).toBeNull();
   });
 });

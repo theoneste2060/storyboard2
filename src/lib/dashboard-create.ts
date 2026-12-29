@@ -4,6 +4,7 @@ import {
   contactNoteText,
   driveFileText,
   fallbackMimeForName,
+  journalEntryText,
   noteToPayload,
   parseTaskDue,
   parseAppView,
@@ -140,6 +141,23 @@ export async function spawnNextOccurrence(
 /** Save a Contacts-form entry as a contact sticky. */
 export async function saveContactToBoard(input: ContactInput, deps: DashboardCreateDeps): Promise<boolean> {
   return (await createDashboardSticky(deps, contactNoteText(input))) !== null;
+}
+
+/** Save one journal entry: update its sticky, or create the dated entry. */
+export async function saveJournalEntry(
+  deps: DashboardCreateDeps & { setBusy: (busy: boolean) => void; setNotice: (notice: string | null) => void },
+  existing: BoardNoteLike | null,
+  dateISO: string,
+  body: string,
+): Promise<boolean> {
+  const text = journalEntryText(body, dateISO);
+  if (existing)
+    return toggleNoteText({ postBoard: deps.postBoard, setBusy: deps.setBusy, setNotice: deps.setNotice }, existing, () => text, {
+      done: "Journal entry saved.", fail: "Could not save the journal entry. Try again from the board.",
+    });
+  const key = await createDashboardSticky(deps, text, { date: dateISO }, "#e6d7ff");
+  deps.setNotice(key ? `Journal entry saved for ${dateISO}.` : "Could not save the journal entry. Try again from the board.");
+  return key !== null;
 }
 
 /** Duplicate a sticky (offset copy, keeps its image). */

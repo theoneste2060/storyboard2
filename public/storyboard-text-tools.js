@@ -538,7 +538,7 @@ export function parseBackupJson(text) {
 export const BOARD_TEMPLATES = [
     { id: "meeting", label: "📝 Meeting notes", color: "#c9e7ff", text: "Meeting — \nAttendees: \nDecisions:\nNext steps:" },
     { id: "todo", label: "☐ To-do list", color: "#fff3a6", text: "☐ \n☐ \n☐ " },
-    { id: "journal", label: "📔 Journal entry", color: "#e6d7ff", text: "Journal — \nToday I noticed:\nGrateful for:" },
+    { id: "journal", label: "📔 Journal entry", color: "#e6d7ff", text: "Journal — \njournal:\nToday I noticed:\nGrateful for:" },
     { id: "idea", label: "💡 Idea", color: "#ffd6e7", text: "Idea: \nWhy it matters:\nFirst small step:" },
 ];
 
@@ -588,4 +588,26 @@ export function recurrenceSpawnForCompletion(previousText, nextText, today) {
     const due = parseDueDate({ text: nextText || "" }) || today;
     const nextDue = nextRecurrenceDate(due, recurrence, today);
     return { recurrence: recurrence, nextDue: nextDue, text: recurrenceSpawnText(nextText || "", nextDue) };
+}
+
+/* ---------- journal entries: 📔 Journal \u2014 YYYY-MM-DD + journal: marker (mirrors src/lib/dashboard.ts) ---------- */
+const JOURNAL_HEADING_RE = /^(?:📔\s*)?\s*Journal\s*(?:[-\u2014:]\s*(.*))?$/i;
+export function parseJournalNote(note) {
+    const lines = ((note && note.text) || "").split("\n");
+    const headingIndex = lines.findIndex(function (l) { return JOURNAL_HEADING_RE.test(l.trim()); });
+    const markerIndex = lines.findIndex(function (l) { return l.trim().toLowerCase() === "journal:"; });
+    if (headingIndex < 0 && markerIndex < 0)
+        return null;
+    const headingLine = headingIndex >= 0 ? (lines[headingIndex] || "") : "";
+    const headingDate = (/\d{4}-\d{2}-\d{2}/.exec(headingLine) || [])[0] || null;
+    const ownDate = note && note.date && /^\d{4}-\d{2}-\d{2}$/.test(note.date) ? note.date : null;
+    const dateISO = ownDate || headingDate;
+    if (!dateISO)
+        return null;
+    const start = markerIndex >= 0 ? markerIndex : headingIndex;
+    return { key: note.client_key, dateISO: dateISO, body: lines.slice(start + 1).join("\n").trim(), note: note };
+}
+export function journalEntryText(body, dateISO) {
+    const clean = (body || "").trim();
+    return clean ? "📔 Journal \u2014 " + dateISO + "\njournal:\n" + clean : "📔 Journal \u2014 " + dateISO + "\njournal:";
 }
