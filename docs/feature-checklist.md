@@ -1,6 +1,6 @@
 # Story-Board — Feature Checklist
 
-**Progress: 86 / 93 done** · Generated 2026-12-29 from the Master Spec roadmap.
+**Progress: 88 / 100 done** · Generated 2026-12-29 from the Master Spec roadmap.
 `[x]` = built and verified locally (tests/build/browser with mocked API where noted).
 `[ ]` = not done yet — mostly schema-gated (owner applies `docs/phase-1-schema-proposal.md` in Lovable + supplies staging `.env`).
 
@@ -55,7 +55,7 @@
 - [x] Floating dock (Messages/Drive/YouTube/Calendar/Contacts) on every signed-in page — dashboard views and the board (raised above the board bottom bar, visible on mobile board too); active-app dot follows the current view and `?page=` is preserved across jumps, including direct loads/refreshes
 - [x] Graceful states: loading / signed-out / unconfigured / error
 
-## Sync, security & data safety — 7/9
+## Sync, security & data safety — 9/11
 
 - [x] Durable pending snapshot per account (localStorage): survives reload before sync
 - [x] Offline restore + pending-over-server merge on load; cleared only after successful sync
@@ -66,8 +66,10 @@
 - [ ] Full backup + restore tested against real Supabase (export + import built & browser-verified with mocked API; real restore pending staging env)
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
+- [x] SQLite fallback DB — when Supabase env is absent (or `SCYLLA_DB_MODE=sqlite`), the whole API runs on a local SQLite file (`node:sqlite`, `SCYLLA_SQLITE_PATH`, default `./data/scylla.sqlite3`): users/sessions/notes/media tables mirroring the Supabase schema, PBKDF2 password hashing, server-side sessions; notes/search/trash/pages-store/media uploads (files under `SCYLLA_MEDIA_DIR`) all work with zero Supabase config. Supabase remains primary when configured; the fallback is dormant in the Cloudflare build
+- [x] Login page protecting everything — `/login` (sign in / create account, Jmail style) in both DB modes; the dashboard redirects signed-out visitors to `/login?next=…`, the board keypad accepts password-only login (single-account shortcut), a Log out button sits in the shell's Private workspace card, and every `/api/*` endpoint requires a valid session (401 otherwise). Email password-reset is Supabase-mode only
 
-## Views & organization (schema/phase-gated) — 13/15
+## Views & organization (schema/phase-gated) — 14/17
 
 - [x] Grid view (board) with click-to-jump to sticky
 - [x] List views (board rows + dashboard mail rows)
@@ -87,7 +89,7 @@
 - [x] Archives — `archived:` marker line on the sticky (text convention, no schema): archived stickies leave the dashboard lists/search/counts, Today brief, hashtag labels and every board view (freeform/Kanban/List/Timeline/Grid/Calendar via `filterNotes`), keeping pages/tags/media intact; archive from the reading view or the board toolbar (🗄, undo-tracked), restore/delete from the dashboard's Library → Archived section (counted, chip on rows)
 - [x] Templates (starter stickies: meeting / to-do / journal / idea)
 
-## Tasks, search, documents, graph & AI — 8/10
+## Tasks, search, documents, graph & AI — 8/12
 
 - [x] Tasks-lite: Add Task button, ☐/☑ stickies, dashboard Tasks filter + toggle, 📅 due dates (full tasks table awaits schema)
 - [x] Reminders/notifications (due-date surfacing built; push notifications pending)
@@ -122,7 +124,7 @@
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 106/106 pass (13 files)
+- [x] Tests: 178/178 pass (18 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`

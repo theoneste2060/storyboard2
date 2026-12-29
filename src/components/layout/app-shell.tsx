@@ -611,11 +611,26 @@ export function AppShell({
               <Lock className="size-4 text-emerald-600" aria-hidden="true" /> Private workspace
             </p>
             <p className="mt-1 text-xs leading-relaxed text-slate-500">
-              Single private user · v1
+              Your private Scylla · v1
               {noteCount !== undefined
                 ? ` · ${noteCount} stickies${imageCount !== undefined ? ` · ${imageCount} images` : ""}`
                 : ""}
             </p>
+            {userLabel && (
+              <button
+                type="button"
+                onClick={() => {
+                  void fetch("/api/auth/logout", { method: "POST", credentials: "include" })
+                    .catch(() => undefined)
+                    .finally(() => {
+                      window.location.href = "/login";
+                    });
+                }}
+                className="mt-2.5 text-sm font-medium text-blue-700 hover:underline"
+              >
+                Log out ({userLabel})
+              </button>
+            )}
           </div>
           <InstallAppButton />
         </aside>

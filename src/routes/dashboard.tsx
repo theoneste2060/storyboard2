@@ -112,6 +112,17 @@ function Dashboard() {
     setActivePageId(initial.pageId);
     if (initial.sharedText) { setComposeText(initial.sharedText); setComposeOpen(true); }
   }, []);
+  // Protect everything: signed-out visitors land on the login page (with a
+  // post-login return path) instead of the dead-end status card.
+  useEffect(() => {
+    if (status !== "signed-out") return;
+    const next = window.location.pathname + window.location.search;
+    try {
+      window.location.replace(`/login?next=${encodeURIComponent(next)}`);
+    } catch {
+      /* non-browser test environment */
+    }
+  }, [status]);
   const handleActivePageChange = useCallback((pageId: string | null) => {
     setActivePageId(pageId); setPage(0);
   }, []);

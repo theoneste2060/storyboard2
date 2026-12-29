@@ -529,12 +529,12 @@ $("passwordToggle").addEventListener("click", function () {
 });
 $("loginForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
-    const em = "theonestedev@gmail.com", pw = $("loginPass").value, errEl = $("loginError");
+    const pw = $("loginPass").value, errEl = $("loginError");
     errEl.className = "err";
     if ($("loginSubmit").disabled) return;
     $("loginSubmit").disabled = true;
     errEl.textContent = "Unlocking…";
-    fetch(location.origin + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ email: em, pass: pw }) })
+    fetch(location.origin + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "include", body: JSON.stringify({ pass: pw }) })
         .then(function (r) { return safeJson(r, location.origin); })
         .then(function (j) {
         if (j.data === 5) {
@@ -545,7 +545,7 @@ $("loginForm").addEventListener("submit", function (ev) {
             saveLocal();
             hideLogin();
             $("loginPass").value = "";
-            setStatus("● Signed in as " + em + " — loading…");
+            setStatus("● Signed in as " + ((j.user && j.user.email) || "you") + " — loading…");
             return loadBoard();
         }
         else if (j.data === 2) {

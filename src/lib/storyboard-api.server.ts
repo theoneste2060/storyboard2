@@ -11,6 +11,13 @@ export async function storyboardApi(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const key = process.env['SUPABASE_PUBLISHABLE_KEY'] || import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'];
   const backend = process.env['SUPABASE_URL'] || import.meta.env['VITE_SUPABASE_URL'];
+  // Fallback DB: no Supabase configured (local/self-hosted) → SQLite with
+  // built-in accounts/sessions. SCYLLA_DB_MODE=sqlite|supabase overrides.
+  const dbMode = process.env['SCYLLA_DB_MODE'];
+  if (dbMode === 'sqlite' || (dbMode !== 'supabase' && (!backend || !key))) {
+    const { sqliteStoryboardApi } = await import('./sqlite-api.server');
+    return sqliteStoryboardApi(request);
+  }
   const supabase = createServerClient<Database>(backend, key, {
     cookies: {
       getAll: () => parseCookieHeader(request.headers.get('cookie') || '').map(({ name, value }) => ({ name, value: value || '' })),

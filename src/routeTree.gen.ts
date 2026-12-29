@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BoardRouteImport } from './routes/board'
 import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiMeRouteImport } from './routes/api/me'
 import { Route as ApiPagesStoreRouteImport } from './routes/api/pages-store'
@@ -26,6 +27,7 @@ import { Route as ApiAuthResetRequestRouteImport } from './routes/api/auth/reset
 import { Route as ApiAuthSignupRouteImport } from './routes/api/auth/signup'
 import { Route as ApiMediaIdRouteImport } from './routes/api/media/$id'
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
+import { Route as ApiMediaBlobIdRouteImport } from './routes/api/media/blob/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +42,11 @@ const BoardRoute = BoardRouteImport.update({
 const DashboardRoute = DashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -112,11 +119,17 @@ const ApiMediaUploadRoute = ApiMediaUploadRouteImport.update({
   path: '/api/media/upload',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMediaBlobIdRoute = ApiMediaBlobIdRouteImport.update({
+  id: '/api/media/blob/$id',
+  path: '/api/media/blob/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/board': typeof BoardRoute
   '/dashboard': typeof DashboardRoute
+  '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
   '/api/pages-store': typeof ApiPagesStoreRoute
@@ -131,11 +144,13 @@ export interface FileRoutesByFullPath {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/board': typeof BoardRoute
   '/dashboard': typeof DashboardRoute
+  '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
   '/api/pages-store': typeof ApiPagesStoreRoute
@@ -150,12 +165,14 @@ export interface FileRoutesByTo {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/board': typeof BoardRoute
   '/dashboard': typeof DashboardRoute
+  '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/me': typeof ApiMeRoute
   '/api/pages-store': typeof ApiPagesStoreRoute
@@ -170,6 +187,7 @@ export interface FileRoutesById {
   '/api/auth/signup': typeof ApiAuthSignupRoute
   '/api/media/$id': typeof ApiMediaIdRoute
   '/api/media/upload': typeof ApiMediaUploadRoute
+  '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -177,6 +195,7 @@ export interface FileRouteTypes {
     | '/'
     | '/board'
     | '/dashboard'
+    | '/login'
     | '/reset-password'
     | '/api/me'
     | '/api/pages-store'
@@ -191,11 +210,13 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
+    | '/api/media/blob/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/board'
     | '/dashboard'
+    | '/login'
     | '/reset-password'
     | '/api/me'
     | '/api/pages-store'
@@ -210,11 +231,13 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
+    | '/api/media/blob/$id'
   id:
     | '__root__'
     | '/'
     | '/board'
     | '/dashboard'
+    | '/login'
     | '/reset-password'
     | '/api/me'
     | '/api/pages-store'
@@ -229,12 +252,14 @@ export interface FileRouteTypes {
     | '/api/auth/signup'
     | '/api/media/$id'
     | '/api/media/upload'
+    | '/api/media/blob/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BoardRoute: typeof BoardRoute
   DashboardRoute: typeof DashboardRoute
+  LoginRoute: typeof LoginRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiMeRoute: typeof ApiMeRoute
   ApiPagesStoreRoute: typeof ApiPagesStoreRoute
@@ -249,6 +274,7 @@ export interface RootRouteChildren {
   ApiAuthSignupRoute: typeof ApiAuthSignupRoute
   ApiMediaIdRoute: typeof ApiMediaIdRoute
   ApiMediaUploadRoute: typeof ApiMediaUploadRoute
+  ApiMediaBlobIdRoute: typeof ApiMediaBlobIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -272,6 +298,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -372,6 +405,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiMediaUploadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/media/blob/$id': {
+      id: '/api/media/blob/$id'
+      path: '/api/media/blob/$id'
+      fullPath: '/api/media/blob/$id'
+      preLoaderRoute: typeof ApiMediaBlobIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -379,6 +419,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BoardRoute: BoardRoute,
   DashboardRoute: DashboardRoute,
+  LoginRoute: LoginRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiMeRoute: ApiMeRoute,
   ApiPagesStoreRoute: ApiPagesStoreRoute,
@@ -393,6 +434,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAuthSignupRoute: ApiAuthSignupRoute,
   ApiMediaIdRoute: ApiMediaIdRoute,
   ApiMediaUploadRoute: ApiMediaUploadRoute,
+  ApiMediaBlobIdRoute: ApiMediaBlobIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
