@@ -18,10 +18,18 @@ export function trashTitle(n) {
 
 export function initializeTrash({ $, fetchOpts, loadBoard, isSignedIn }) {
     function restoreTrashNote(n, statusEl) {
-        const payload = { client_key: n.client_key, x: n.x, y: n.y, color: n.color, text: n.text, w: n.w || 232, align: n.align || "left", valign: n.valign || "top", date: n.date || null, date_show: !!n.date_show, locked: !!n.locked, image_media_id: n.image_media_id || null, drawing_media_id: n.drawing_media_id || null, audio_media_id: n.audio_media_id || null };
+        const payload = { client_key: n.client_key, x: n.x, y: n.y, color: n.color, text: n.text, w: n.w || 232, align: n.align || "left", valign: n.valign || "top", date: n.date || null, date_show: !!n.date_show, locked: !!n.locked, image_media_id: n.image_media_id || null, drawing_media_id: n.drawing_media_id || null, audio_media_id: n.audio_media_id || null, title: n.title || "" };
         return fetch(location.origin + "/api/storyboard", fetchOpts({ notes: [payload], deleted: [] }))
             .then(function (r) { if (!r.ok)
     throw new Error("HTTP " + r.status); return r.json(); })
+            .then(function () {
+            // Proper tags live outside the note row — re-assign them so a
+            // restore brings the sticky back exactly as it was (best effort).
+            const tags = Array.isArray(n.tags) ? n.tags : [];
+            return Promise.all(tags.map(function (tag) {
+                return fetch(location.origin + "/api/note-tags", fetchOpts({ client_key: n.client_key, tag: tag })).catch(function () { return null; });
+            }));
+        })
             .then(function () {
             statusEl.textContent = "Restored ✓ — it is back on your board.";
             return loadBoard();
@@ -94,6 +102,24 @@ export function initializeTrash({ $, fetchOpts, loadBoard, isSignedIn }) {
                 void deleteForever([], true, $("trashStatus"));
         });
     $("trashBtn").addEventListener("click", function () { $("trashOverlay").classList.add("open"); loadTrash(); });
+    // Sidebar Trash links here (/board#trash) — open straight into the trash.
+    // Deferred past module init: initializeTrash runs before the board's
+    // `loggedIn`/`settings` declarations finish evaluating, so even reading
+    // isSignedIn() synchronously here throws a TDZ ReferenceError and aborts
+    // board init. Poll (from a timer) until signed in, then load.
+    const trashOverlay = $("trashOverlay");
+    if (trashOverlay && location.hash === "#trash") {
+        trashOverlay.classList.add("open");
+        const openWhenReady = function (attempts) {
+            if (isSignedIn()) {
+                loadTrash();
+                return;
+            }
+            if (attempts > 0)
+                setTimeout(function () { openWhenReady(attempts - 1); }, 400);
+        };
+        setTimeout(function () { openWhenReady(25); }, 0);
+    }
     $("trashCloseBtn").addEventListener("click", function () { $("trashOverlay").classList.remove("open"); });
     $("trashOverlay").addEventListener("click", function (ev) { if (ev.target === $("trashOverlay"))
     $("trashOverlay").classList.remove("open"); });

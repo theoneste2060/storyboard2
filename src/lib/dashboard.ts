@@ -119,9 +119,9 @@ export function summarizeNotes(notes: BoardNoteLike[], recentCount = 6): BoardSu
   const recent = live.toSorted((a, b) => (b.z ?? 0) - (a.z ?? 0)).slice(0, recentCount);
   return {
     total: live.length,
-    withImage: live.filter((n) => n.image_url || n.image_media_id).length,
-    withDrawing: live.filter((n) => n.drawing_url || n.drawing_media_id).length,
-    withAudio: live.filter((n) => n.audio_url || n.audio_media_id).length,
+    withImage: live.filter((n) => noteHasImage(n)).length,
+    withDrawing: live.filter((n) => noteHasDrawing(n)).length,
+    withAudio: live.filter((n) => noteHasAudio(n)).length,
     recent,
   };
 }
@@ -301,14 +301,19 @@ export function isSortMode(value: string): value is SortMode {
   return value === "newest" || value === "oldest" || value === "title";
 }
 
-export function noteHasImage(note: BoardNoteLike): boolean { return !!(note.image_url || note.image_media_id); }
+/** Attachment checks include Drive uploads, whose media id lives in the
+ *  `drive-file:<id>:<category>` text marker instead of a media column —
+ *  otherwise Library → Images/Drawings/Voice misses every Drive file. */
+export function noteHasImage(note: BoardNoteLike): boolean {
+  return !!(note.image_url || note.image_media_id || parseDriveFileRef(note.text)?.category === "image");
+}
 
 export function noteHasDrawing(note: BoardNoteLike): boolean {
-  return !!(note.drawing_url || note.drawing_media_id);
+  return !!(note.drawing_url || note.drawing_media_id || parseDriveFileRef(note.text)?.category === "drawing");
 }
 
 export function noteHasAudio(note: BoardNoteLike): boolean {
-  return !!(note.audio_url || note.audio_media_id);
+  return !!(note.audio_url || note.audio_media_id || parseDriveFileRef(note.text)?.category === "audio");
 }
 
 export type DashboardAppView = "files" | "watch" | "contacts" | "messages" | "journal" | "flashcards" | "account" | "assistant";

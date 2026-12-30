@@ -16,6 +16,7 @@ import {
     filterNotes,
     groupNotesByDate,
     kanbanColumns,
+    noteHasAudio,
     noteHasDrawing,
     noteHasImage,
     noteMatchesQuery,
@@ -45,6 +46,12 @@ describe("board chrome helpers", () => {
         expect(noteHasImage(notes[2])).toBe(false);
         expect(noteHasImage(null)).toBe(false);
         expect(noteHasDrawing(notes[2])).toBe(true);
+        const driveImg = { client_key: "x1", text: "shot.png\ndrive-file:5:image:image/png" };
+        const driveVoice = { client_key: "x2", text: "memo.webm\ndrive-file:6:audio:audio/webm" };
+        expect(noteHasImage(driveImg)).toBe(true);
+        expect(noteHasDrawing(driveImg)).toBe(false);
+        expect(noteHasAudio(driveVoice)).toBe(true);
+        expect(noteHasAudio(driveImg)).toBe(false);
     });
 
     it("matches search queries case-insensitively, blank matches all", () => {

@@ -292,7 +292,7 @@ export function AppShell({
                     <StickyNote className="size-5 text-slate-600" aria-hidden="true" />
                     Freeform board
                   </a>
-                  <a href="/board" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100">
+                  <a href="/board#trash" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm hover:bg-slate-100">
                     <Trash2 className="size-5 text-slate-600" aria-hidden="true" />
                     Trash
                     {trashCount !== undefined && trashCount !== null && (
@@ -413,7 +413,7 @@ export function AppShell({
             <a href="/board" className={navItemClass(active === "board")}>
               <StickyNote className="size-5 shrink-0" aria-hidden="true" /> Freeform board
             </a>
-            <a href="/board" className={navItemClass(false)}>
+            <a href="/board#trash" className={navItemClass(false)}>
               <Trash2 className="size-5 shrink-0" aria-hidden="true" /> Trash
               <NavCount value={trashCount} />
             </a>

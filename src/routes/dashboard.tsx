@@ -424,6 +424,11 @@ function Dashboard() {
   const activeFilter: ShellFilter = archivedOnly ? "archived" : importantOnly ? "important" : tab === "images" ? "images" : mediaFilter;
 
   function applyShellFilter(filter: ShellFilter) {
+    // Library clicks always land on the home list: without clearing the
+    // current app view (Files/Journal/…) the click looks like it does
+    // nothing, and a selected Label tag would silently intersect the filter.
+    setAppView(null);
+    setSelectedTag(null);
     setReadingKey(null);
     setPage(0);
     setImportantOnly(filter === "important");
@@ -588,7 +593,7 @@ function Dashboard() {
 
             <InboxToolbar allPageSelected={allPageSelected} onTogglePageSelection={() => togglePageSelection()} onRefresh={() => setRefreshTick((tick) => tick + 1)} onRandom={openRandomSticky} onScreenshotAsk={askScreenshot} busy={busy}
               screenshotInputRef={screenshotInputRef} onScreenshotFiles={(files) => handleScreenshotUpload(files, screenshotCaptionRef.current)}
-              mediaFilter={mediaFilter} onMediaFilter={(value) => { if (isMediaFilter(value)) setMediaFilter(value); setImportantOnly(false); setPage(0); }}
+              mediaFilter={mediaFilter} onMediaFilter={(value) => { if (isMediaFilter(value)) setMediaFilter(value); setTab("all"); setArchivedOnly(false); setImportantOnly(false); setPage(0); }}
               sortMode={sortMode} onSortMode={(value) => { if (isSortMode(value)) setSortMode(value); setPage(0); }}
               selectedCount={selectedKeys.length} onDeleteSelected={() => void deleteNotes(selectedKeys)}
               rangeFrom={rangeFrom} rangeTo={rangeTo} sortedCount={sorted.length} safePage={safePage} totalPages={totalPages}

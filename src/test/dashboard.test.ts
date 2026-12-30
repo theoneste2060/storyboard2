@@ -18,6 +18,9 @@ import {
   unarchiveNoteText,
   contactNoteText,
   contactNotes,
+  noteHasAudio,
+  noteHasDrawing,
+  noteHasImage,
   isImportantNote,
   parseContactNote,
   mediaFileNotes,
@@ -639,6 +642,23 @@ describe("board page folders", () => {
     expect(renamedDriveFileText(text, "new name.pdf")).toBe("new name.pdf\ndrive-file:42:document:text/plain");
     expect(renamedDriveFileText(text, "  ")).toBe(text);
     expect(renamedDriveFileText("drive-file:7:image", "photo.png")).toBe("photo.png\ndrive-file:7:image");
+  });
+
+  it("classifies Drive uploads under Images / Drawings / Voice (Library filters + counts)", () => {
+    const img = { client_key: "i1", text: driveFileText("shot.png", 11, "image", "image/png") };
+    const draw = { client_key: "d1", text: "sketch", drawing_media_id: 55 };
+    const voice = { client_key: "a1", text: driveFileText("memo.webm", 13, "audio", "audio/webm") };
+    const doc = { client_key: "f1", text: driveFileText("book.pdf", 14, "document", "application/pdf") };
+    const boardImg = { client_key: "i2", text: "photo", image_media_id: 99 };
+    expect(noteHasImage(img)).toBe(true);
+    expect(noteHasImage(boardImg)).toBe(true);
+    expect(noteHasImage(draw)).toBe(false);
+    expect(noteHasDrawing(draw)).toBe(true);
+    expect(noteHasAudio(voice)).toBe(true);
+    expect(noteHasAudio(img)).toBe(false);
+    expect(noteHasImage(doc)).toBe(false);
+    const summary = summarizeNotes([img, draw, voice, doc, boardImg]);
+    expect({ image: summary.withImage, drawing: summary.withDrawing, audio: summary.withAudio }).toEqual({ image: 2, drawing: 1, audio: 1 });
   });
 
   it("preserves sticky text and image layout through dashboard note payloads", () => {

@@ -9,10 +9,11 @@ import { createCalendarView } from './storyboard-calendar.js';
 import { createKanbanDrag } from './storyboard-kanban-dnd.js';
 export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, archiveNoteText, hasMediaText, isArchivedNote, journalEntryText, parseJournalNote, stripArchivedMarker, toggleArchivedText, unarchiveNoteText, parseMediaText, stripMediaTextBlock, withMediaText, recurrenceSpawnForCompletion } from './storyboard-text-tools.js';
 
-export function noteHasImage(n) { return !!(n && (n.image_media_id || n.image_url || n.image_data)); }
-export function noteHasDrawing(n) { return !!(n && (n.drawing_media_id || n.drawing_url || n.drawing_data)); }
+function driveCategory(n, category) { return new RegExp("drive-file:\\d+:" + category + "(?::|\\s|$)", "i").test((n && n.text) || ""); }
+export function noteHasImage(n) { return !!(n && (n.image_media_id || n.image_url || n.image_data || driveCategory(n, "image"))); }
+export function noteHasDrawing(n) { return !!(n && (n.drawing_media_id || n.drawing_url || n.drawing_data || driveCategory(n, "drawing"))); }
 export function noteHasAudio(n) {
-    return !!(n && (n.audio_media_id || n.audio_url || n.audio_data));
+    return !!(n && (n.audio_media_id || n.audio_url || n.audio_data || driveCategory(n, "audio")));
 }
 export function noteMatchesQuery(n, query) {
     const q = (query || "").trim().toLowerCase();
