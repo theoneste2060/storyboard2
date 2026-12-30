@@ -16,7 +16,9 @@ import {
   deleteOtherSessions,
   deleteSession,
   deleteSessionById,
+  deleteMediaIfUnused,
   getMedia,
+  hardDeleteNotes,
   getSingleUser,
   getUserBySessionToken,
   insertMedia,
@@ -123,6 +125,15 @@ async function readMediaFile(storagePath: string): Promise<Uint8Array<ArrayBuffe
     return new Uint8Array(await fs.readFile(await mediaFilePath(storagePath)));
   } catch {
     return null;
+  }
+}
+
+async function removeMediaFile(storagePath: string): Promise<void> {
+  const fs: typeof import('node:fs/promises') = await import(/* @vite-ignore */ FS_PROMISES_SPECIFIER);
+  try {
+    await fs.rm(await mediaFilePath(storagePath), { force: true });
+  } catch {
+    /* blob already gone — the row deletion is what counts */
   }
 }
 
@@ -287,6 +298,23 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
       }
       return json({ data: 1, profile: sqliteProfileBody(user) });
     }
+    if (url.pathname === '/api/trash/delete' && request.method === 'POST') {
+      // Permanent delete ("delete forever" / empty trash): hard-remove the
+      // rows, then drop any media blobs that are now unused.
+      let keys = (Array.isArray(body['client_keys']) ? body['client_keys'] : [])
+        .filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 100)
+        .slice(0, 1000);
+      if (body['all'] === true) {
+        const trashed = await listNotes(user.id, true);
+        keys = trashed.map((n) => n.client_key).filter((k) => k !== PAGES_STORE_CLIENT_KEY);
+      }
+      const { deleted, mediaIds } = await hardDeleteNotes(user.id, keys);
+      for (const mediaId of mediaIds) {
+        const gone = await deleteMediaIfUnused(mediaId, user.id);
+        if (gone.ok) await removeMediaFile(gone.storagePath);
+      }
+      return json({ data: 1, deleted });
+    }
     if (url.pathname === '/api/trash') {
       return json({ data: 1, notes: (await listNotes(user.id, true)).map(serializeNote) });
     }
@@ -392,6 +420,20 @@ export async function sqliteStoryboardApi(request: Request): Promise<Response> {
         storage_path: `${user.id}/${globalThis.crypto.randomUUID()}`,
       });
       return json({ ok: true, media_id: mediaId, upload_url: `/api/media/blob/${mediaId}` });
+    }
+    if (url.pathname.startsWith('/api/media/') && request.method === 'DELETE') {
+      const id = Number(url.pathname.split('/').pop());
+      if (!Number.isInteger(id) || id <= 0) return json({ error: 'Not found' }, 404);
+      const gone = await deleteMediaIfUnused(id, user.id);
+      if (!gone.ok) {
+        if (gone.reason === 'missing') return json({ error: 'Not found' }, 404);
+        return json(
+          { error: gone.reason === 'avatar' ? 'That file is your profile photo — change it first.' : 'That file is still used by another sticky.' },
+          409,
+        );
+      }
+      await removeMediaFile(gone.storagePath);
+      return json({ data: 1 });
     }
     if (url.pathname.startsWith('/api/media/') && request.method === 'GET') {
       const id = Number(url.pathname.split('/').pop());

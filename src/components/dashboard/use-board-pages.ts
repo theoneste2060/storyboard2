@@ -12,6 +12,10 @@ import {
   shouldAdoptRemotePages,
   withPageAssignment,
   withPageFolder,
+  withPageRenamed,
+  withoutPage,
+  withFolderRenamed,
+  withoutFolder,
   type BoardPage,
   type PagesStoreLike,
 } from "@/lib/dashboard";
@@ -188,6 +192,39 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
     [persistPages],
   );
 
+  /** Rename a page (sidebar edit); Main is refused by the pure helper. */
+  const renamePage = useCallback(
+    (pageId: string, name: string) => {
+      persistPages(withPageRenamed(pagesRef.current, pageId, name));
+    },
+    [persistPages],
+  );
+
+  /** Delete a page (stickies move to Main); clears the active page if needed. */
+  const deletePage = useCallback(
+    (pageId: string) => {
+      persistPages(withoutPage(pagesRef.current, pageId));
+      if (activePageRef.current === pageId) selectPage(null);
+    },
+    [persistPages, selectPage],
+  );
+
+  /** Rename a folder across all its pages (sidebar folder edit). */
+  const renameFolder = useCallback(
+    (folder: string, name: string) => {
+      persistPages(withFolderRenamed(pagesRef.current, folder, name));
+    },
+    [persistPages],
+  );
+
+  /** Delete a folder: its pages stay but become ungrouped. */
+  const deleteFolder = useCallback(
+    (folder: string) => {
+      persistPages(withoutFolder(pagesRef.current, folder));
+    },
+    [persistPages],
+  );
+
   /** Assign a sticky to a specific page (a spawned recurrence inherits its parent's page). */
   const assignToPage = useCallback(
     (clientKey: string, pageId: string) => {
@@ -197,5 +234,5 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
     [persistPages],
   );
 
-  return { pagesState, selectPage, syncActivePage, assignCreated, assignToPage, createFolder, setPageFolder };
+  return { pagesState, selectPage, syncActivePage, assignCreated, assignToPage, createFolder, setPageFolder, renamePage, deletePage, renameFolder, deleteFolder };
 }

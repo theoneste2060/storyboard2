@@ -39,6 +39,11 @@ import {
   parsePagesStoreWithMeta,
   groupPagesByFolder,
   withPageFolder,
+  withPageRenamed,
+  withoutPage,
+  withFolderRenamed,
+  withoutFolder,
+  renamedDriveFileText,
   serializePagesStoreWithMeta,
   shouldAdoptRemotePages,
   parseTaskDue,
@@ -603,6 +608,37 @@ describe("board page folders", () => {
     expect(cleared.pages.find((pg) => pg.id === "p1")?.folder).toBeUndefined();
     expect(withPageFolder(store, "main", "Trips")).toBe(store);
     expect(withPageFolder(store, "missing", "Trips")).toBe(store);
+  });
+
+  it("renames and deletes pages and folders (Main always protected)", () => {
+    const store = parsePagesStoreWithMeta(JSON.stringify({
+      pages: [
+        { id: "main", name: "Main" },
+        { id: "p1", name: "Kilanja", folder: "Travel" },
+        { id: "p2", name: "Forex", folder: "Travel" },
+      ],
+      assignments: { n1: "p1", n2: "p2" },
+    })).store;
+    const renamed = withPageRenamed(store, "p1", " Kilanja 2 ");
+    expect(renamed.pages.find((pg) => pg.id === "p1")?.name).toBe("Kilanja 2");
+    expect(withPageRenamed(store, "main", "Home")).toBe(store);
+    expect(withPageRenamed(store, "p1", "  ")).toBe(store);
+    const deleted = withoutPage(store, "p1");
+    expect(deleted.pages.map((pg) => pg.id)).toEqual(["main", "p2"]);
+    expect(deleted.assignments).toEqual({ n2: "p2" });
+    expect(withoutPage(store, "main")).toBe(store);
+    const folderRenamed = withFolderRenamed(store, "Travel", "Trips 2026");
+    expect(folderRenamed.pages.filter((pg) => pg.folder === "Trips 2026")).toHaveLength(2);
+    const folderDeleted = withoutFolder(store, "Travel");
+    expect(folderDeleted.pages.every((pg) => pg.folder === undefined)).toBe(true);
+    expect(folderDeleted.pages).toHaveLength(3);
+  });
+
+  it("renames a Drive file sticky without touching its drive-file marker", () => {
+    const text = driveFileText("old-name.txt", 42, "document", "text/plain");
+    expect(renamedDriveFileText(text, "new name.pdf")).toBe("new name.pdf\ndrive-file:42:document:text/plain");
+    expect(renamedDriveFileText(text, "  ")).toBe(text);
+    expect(renamedDriveFileText("drive-file:7:image", "photo.png")).toBe("photo.png\ndrive-file:7:image");
   });
 
   it("preserves sticky text and image layout through dashboard note payloads", () => {

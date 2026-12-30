@@ -176,6 +176,38 @@ export async function storyboardApi(request: Request): Promise<Response> {
       const reply = await handleAssistant(body);
       return json(reply.payload, reply.status);
     }
+    if (url.pathname === '/api/trash/delete' && request.method === 'POST') {
+      // Permanent delete: hard-remove rows, then drop now-unused media blobs.
+      let keys = (Array.isArray(body['client_keys']) ? body['client_keys'] : [])
+        .filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 100)
+        .slice(0, 1000);
+      if (body['all'] === true) {
+        const trashed = await fetchDeletedNotes(supabase, user.id);
+        keys = trashed.map((n) => n.client_key).filter((k) => k !== PAGES_STORE_CLIENT_KEY);
+      }
+      const { data: doomed } = keys.length
+        ? await supabase.from('notes').select('client_key,image_media_id,drawing_media_id,audio_media_id,text').eq('user_id', user.id).in('client_key', keys)
+        : { data: [] as { image_media_id: number | null; drawing_media_id: number | null; audio_media_id: number | null; text: string | null }[] };
+      const mediaIds = new Set<number>();
+      for (const row of doomed ?? []) {
+        for (const refId of [row.image_media_id, row.drawing_media_id, row.audio_media_id])
+          if (refId) mediaIds.add(refId);
+        for (const m of (row.text ?? '').matchAll(/drive-file:(\d+):/gi)) mediaIds.add(Number(m[1]));
+      }
+      if (keys.length) await supabase.from('notes').delete().eq('user_id', user.id).in('client_key', keys);
+      for (const mediaId of mediaIds) {
+        if (profileFields(user).avatar_media_id === mediaId) continue;
+        const { data: refs } = await supabase.from('notes').select('client_key').eq('user_id', user.id).eq('deleted', false).or(`image_media_id.eq.${mediaId},drawing_media_id.eq.${mediaId},audio_media_id.eq.${mediaId}`).limit(1);
+        if (refs?.length) continue;
+        const { data: textRefs } = await supabase.from('notes').select('client_key').eq('user_id', user.id).eq('deleted', false).like('text', `%drive-file:${mediaId}:%`).limit(1);
+        if (textRefs?.length) continue;
+        const { data: media } = await supabase.from('media').select('storage_path').eq('id', mediaId).eq('user_id', user.id).maybeSingle();
+        if (!media) continue;
+        await supabase.storage.from(MEDIA_BUCKET).remove([media.storage_path]);
+        await supabase.from('media').delete().eq('id', mediaId).eq('user_id', user.id);
+      }
+      return json({ data: 1, deleted: (doomed ?? []).length });
+    }
     if (url.pathname === '/api/trash') return json({ data: 1, notes: await fetchDeletedNotes(supabase, user.id) });
     if (url.pathname === '/api/search') {
       const term = (url.searchParams.get('q') ?? '').trim().slice(0, 200);
@@ -259,6 +291,18 @@ export async function storyboardApi(request: Request): Promise<Response> {
     if (url.pathname.startsWith('/api/media/')) {
       const id = Number(url.pathname.split('/').pop());
       if (!Number.isInteger(id) || id <= 0) return json({ error: 'Not found' }, 404);
+      if (request.method === 'DELETE') {
+        // Hard-delete the blob once nothing live points at it (see SQLite path).
+        const { data: owned } = await supabase.from('media').select('storage_path').eq('id', id).eq('user_id', user.id).maybeSingle();
+        if (!owned) return json({ error: 'Not found' }, 404);
+        if (profileFields(user).avatar_media_id === id) return json({ error: 'That file is your profile photo — change it first.' }, 409);
+        const { data: refs } = await supabase.from('notes').select('client_key').eq('user_id', user.id).eq('deleted', false).or(`image_media_id.eq.${id},drawing_media_id.eq.${id},audio_media_id.eq.${id}`).limit(1);
+        const { data: textRefs } = refs?.length ? { data: [] as { client_key: string }[] } : await supabase.from('notes').select('client_key').eq('user_id', user.id).eq('deleted', false).like('text', `%drive-file:${id}:%`).limit(1);
+        if (refs?.length || textRefs?.length) return json({ error: 'That file is still used by another sticky.' }, 409);
+        await supabase.storage.from(MEDIA_BUCKET).remove([owned.storage_path]);
+        await supabase.from('media').delete().eq('id', id).eq('user_id', user.id);
+        return json({ data: 1 });
+      }
       const { data } = await supabase.from('media').select('storage_path').eq('id',id).eq('user_id',user.id).maybeSingle();
       if (!data) return json({ error: 'Not found' },404);
       const { data: signed, error } = await supabase.storage.from(MEDIA_BUCKET).createSignedUrl(data.storage_path, 60);

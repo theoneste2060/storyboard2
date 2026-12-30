@@ -36,6 +36,7 @@ import { Route as ApiMediaIdRouteImport } from './routes/api/media/$id'
 import { Route as ApiMediaUploadRouteImport } from './routes/api/media/upload'
 import { Route as ApiNoteTagsRemoveRouteImport } from './routes/api/note-tags/remove'
 import { Route as ApiTagsDeleteRouteImport } from './routes/api/tags/delete'
+import { Route as ApiTrashDeleteRouteImport } from './routes/api/trash/delete'
 import { Route as ApiMediaBlobIdRouteImport } from './routes/api/media/blob/$id'
 
 const IndexRoute = IndexRouteImport.update({
@@ -173,6 +174,11 @@ const ApiTagsDeleteRoute = ApiTagsDeleteRouteImport.update({
   path: '/delete',
   getParentRoute: () => ApiTagsRoute,
 } as any)
+const ApiTrashDeleteRoute = ApiTrashDeleteRouteImport.update({
+  id: '/delete',
+  path: '/delete',
+  getParentRoute: () => ApiTrashRoute,
+} as any)
 const ApiMediaBlobIdRoute = ApiMediaBlobIdRouteImport.update({
   id: '/api/media/blob/$id',
   path: '/api/media/blob/$id',
@@ -193,7 +199,7 @@ export interface FileRoutesByFullPath {
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/tags': typeof ApiTagsRouteWithChildren
-  '/api/trash': typeof ApiTrashRoute
+  '/api/trash': typeof ApiTrashRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/note-tags/remove': typeof ApiNoteTagsRemoveRoute
   '/api/tags/delete': typeof ApiTagsDeleteRoute
+  '/api/trash/delete': typeof ApiTrashDeleteRoute
   '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRoutesByTo {
@@ -223,7 +230,7 @@ export interface FileRoutesByTo {
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/tags': typeof ApiTagsRouteWithChildren
-  '/api/trash': typeof ApiTrashRoute
+  '/api/trash': typeof ApiTrashRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
@@ -237,6 +244,7 @@ export interface FileRoutesByTo {
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/note-tags/remove': typeof ApiNoteTagsRemoveRoute
   '/api/tags/delete': typeof ApiTagsDeleteRoute
+  '/api/trash/delete': typeof ApiTrashDeleteRoute
   '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRoutesById {
@@ -254,7 +262,7 @@ export interface FileRoutesById {
   '/api/search': typeof ApiSearchRoute
   '/api/storyboard': typeof ApiStoryboardRoute
   '/api/tags': typeof ApiTagsRouteWithChildren
-  '/api/trash': typeof ApiTrashRoute
+  '/api/trash': typeof ApiTrashRouteWithChildren
   '/auth/callback': typeof AuthCallbackRoute
   '/api/auth/change-password': typeof ApiAuthChangePasswordRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
@@ -268,6 +276,7 @@ export interface FileRoutesById {
   '/api/media/upload': typeof ApiMediaUploadRoute
   '/api/note-tags/remove': typeof ApiNoteTagsRemoveRoute
   '/api/tags/delete': typeof ApiTagsDeleteRoute
+  '/api/trash/delete': typeof ApiTrashDeleteRoute
   '/api/media/blob/$id': typeof ApiMediaBlobIdRoute
 }
 export interface FileRouteTypes {
@@ -300,6 +309,7 @@ export interface FileRouteTypes {
     | '/api/media/upload'
     | '/api/note-tags/remove'
     | '/api/tags/delete'
+    | '/api/trash/delete'
     | '/api/media/blob/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -330,6 +340,7 @@ export interface FileRouteTypes {
     | '/api/media/upload'
     | '/api/note-tags/remove'
     | '/api/tags/delete'
+    | '/api/trash/delete'
     | '/api/media/blob/$id'
   id:
     | '__root__'
@@ -360,6 +371,7 @@ export interface FileRouteTypes {
     | '/api/media/upload'
     | '/api/note-tags/remove'
     | '/api/tags/delete'
+    | '/api/trash/delete'
     | '/api/media/blob/$id'
   fileRoutesById: FileRoutesById
 }
@@ -377,7 +389,7 @@ export interface RootRouteChildren {
   ApiSearchRoute: typeof ApiSearchRoute
   ApiStoryboardRoute: typeof ApiStoryboardRoute
   ApiTagsRoute: typeof ApiTagsRouteWithChildren
-  ApiTrashRoute: typeof ApiTrashRoute
+  ApiTrashRoute: typeof ApiTrashRouteWithChildren
   AuthCallbackRoute: typeof AuthCallbackRoute
   ApiAuthChangePasswordRoute: typeof ApiAuthChangePasswordRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
@@ -583,6 +595,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTagsDeleteRouteImport
       parentRoute: typeof ApiTagsRoute
     }
+    '/api/trash/delete': {
+      id: '/api/trash/delete'
+      path: '/delete'
+      fullPath: '/api/trash/delete'
+      preLoaderRoute: typeof ApiTrashDeleteRouteImport
+      parentRoute: typeof ApiTrashRoute
+    }
     '/api/media/blob/$id': {
       id: '/api/media/blob/$id'
       path: '/api/media/blob/$id'
@@ -616,6 +635,18 @@ const ApiTagsRouteChildren: ApiTagsRouteChildren = {
 const ApiTagsRouteWithChildren =
   ApiTagsRoute._addFileChildren(ApiTagsRouteChildren)
 
+interface ApiTrashRouteChildren {
+  ApiTrashDeleteRoute: typeof ApiTrashDeleteRoute
+}
+
+const ApiTrashRouteChildren: ApiTrashRouteChildren = {
+  ApiTrashDeleteRoute: ApiTrashDeleteRoute,
+}
+
+const ApiTrashRouteWithChildren = ApiTrashRoute._addFileChildren(
+  ApiTrashRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BoardRoute: BoardRoute,
@@ -630,7 +661,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSearchRoute: ApiSearchRoute,
   ApiStoryboardRoute: ApiStoryboardRoute,
   ApiTagsRoute: ApiTagsRouteWithChildren,
-  ApiTrashRoute: ApiTrashRoute,
+  ApiTrashRoute: ApiTrashRouteWithChildren,
   AuthCallbackRoute: AuthCallbackRoute,
   ApiAuthChangePasswordRoute: ApiAuthChangePasswordRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,

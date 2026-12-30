@@ -15,8 +15,10 @@ import {
   Link2,
   Mic,
   PenLine,
+  Pencil,
   Play,
   Plus,
+  Trash2,
 } from "lucide-react";
 
 import { pageChipClass } from "@/components/dashboard/use-board-pages";
@@ -141,6 +143,10 @@ export function FilesView({
   uploading,
   onBack,
   onOpen,
+  onRenameFile,
+  onDeleteFile,
+  onRenamePage,
+  onDeletePage,
 }: {
   notes: BoardNoteLike[];
   pages: BoardPage[];
@@ -151,6 +157,12 @@ export function FilesView({
   uploading: boolean;
   onBack: () => void;
   onOpen: (note: BoardNoteLike) => void;
+  /** File rename/delete (Drive cards); omitted = actions hidden. */
+  onRenameFile?: ((note: BoardNoteLike, name: string) => void) | undefined;
+  onDeleteFile?: ((note: BoardNoteLike) => void) | undefined;
+  /** Folder (= page) rename/delete on the chips; Main excluded. */
+  onRenamePage?: ((page: BoardPage) => void) | undefined;
+  onDeletePage?: ((page: BoardPage) => void) | undefined;
 }) {
   const files = mediaFileNotes(notes);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -166,6 +178,17 @@ export function FilesView({
     const name = window.prompt("New Drive folder name — e.g. Forex, Kilanja, Geotesta, Bible Study:");
     if (name?.trim())
       onCreateFolder(name.trim());
+  }
+
+  function handleRenameFile(note: BoardNoteLike) {
+    const name = window.prompt("Rename file:", fileTitle(note));
+    if (name?.trim())
+      onRenameFile?.(note, name.trim());
+  }
+
+  function handleDeleteFile(note: BoardNoteLike) {
+    if (window.confirm(`Delete "${fileTitle(note)}"? The stored file is removed and its sticky moves to Trash.`))
+      onDeleteFile?.(note);
   }
 
   return (
@@ -208,19 +231,30 @@ export function FilesView({
           <Folder className="size-4" aria-hidden="true" /> All files
         </button>
         {pages.map((page) => (
-          <button
-            key={page.id}
-            type="button"
-            onClick={() => onSelectPage(page.id)}
-            aria-pressed={activePageId === page.id}
-            className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ${
-              activePageId === page.id
-                ? "bg-[#d3e3fd] text-blue-950"
-                : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
-            }`}
-          >
-            <Folder className="size-4" aria-hidden="true" /> {page.name}
-          </button>
+          <span key={page.id} className="inline-flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => onSelectPage(page.id)}
+              aria-pressed={activePageId === page.id}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium ${
+                activePageId === page.id
+                  ? "bg-[#d3e3fd] text-blue-950"
+                  : "bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+              }`}
+            >
+              <Folder className="size-4" aria-hidden="true" /> {page.name}
+            </button>
+            {page.id !== "main" && onRenamePage && (
+              <button type="button" onClick={() => onRenamePage(page)} aria-label={`Rename page ${page.name}`} title={`Rename page ${page.name}`} className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700">
+                <Pencil className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+            {page.id !== "main" && onDeletePage && (
+              <button type="button" onClick={() => onDeletePage(page)} aria-label={`Delete page ${page.name}`} title={`Delete page ${page.name}`} className="rounded-full p-1.5 text-slate-400 transition hover:bg-red-100 hover:text-red-600">
+                <Trash2 className="size-3.5" aria-hidden="true" />
+              </button>
+            )}
+          </span>
         ))}
       </div>
       {files.length === 0 ? (
@@ -267,6 +301,30 @@ export function FilesView({
                 <span className="flex items-center justify-between px-3.5 pb-3 pt-1">
                   <MediaBadge note={note} />
                   <span className="flex items-center gap-2">
+                    {onRenameFile && (
+                      <button
+                        type="button"
+                        onClick={() => handleRenameFile(note)}
+                        disabled={!!note.locked}
+                        aria-label={`Rename file ${fileTitle(note)}`}
+                        title={note.locked ? "Locked sticky — unlock on the board to rename" : "Rename file"}
+                        className="rounded-full p-1.5 text-slate-400 transition hover:bg-slate-200 hover:text-slate-700 disabled:opacity-40"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                    {onDeleteFile && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFile(note)}
+                        disabled={!!note.locked}
+                        aria-label={`Delete file ${fileTitle(note)}`}
+                        title={note.locked ? "Locked sticky — unlock on the board to delete" : "Delete file"}
+                        className="rounded-full p-1.5 text-slate-400 transition hover:bg-red-100 hover:text-red-600 disabled:opacity-40"
+                      >
+                        <Trash2 className="size-3.5" aria-hidden="true" />
+                      </button>
+                    )}
                     <span className="text-xs text-slate-400">{note.date ?? ""}</span>
                     {ref && (
                       <a

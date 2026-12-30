@@ -97,11 +97,16 @@ export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus
                 return;
             }
             const name = prompt("Rename page:", pg.name);
-            if (name && pagesStore.rename(id, name)) {
-                signature = null;
-                updatePageSelect();
-                structureRefresh();
-            }
+            if (!name)
+                return;
+            const folder = prompt("Folder for this page (leave blank for no folder):", pg.folder || "");
+            if (folder === null)
+                return;
+            if (pagesStore.rename(id, name))
+                pagesStore.setFolder(id, folder.trim());
+            signature = null;
+            updatePageSelect();
+            structureRefresh();
         });
     const deletePageBtn = $("deletePageBtn");
     if (deletePageBtn)

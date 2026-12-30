@@ -15,6 +15,7 @@ import {
   Menu,
   Mic,
   PenLine,
+  Pencil,
   Plus,
   Search,
   Settings,
@@ -69,6 +70,11 @@ type AppShellProps = {
   pageCounts?: Record<string, number> | undefined;
   onSelectPage?: (pageId: string | null) => void;
   onNewPage?: () => void;
+  /** Sidebar page/folder management (rename/delete); Main has no actions. */
+  onRenamePage?: ((page: BoardPage) => void) | undefined;
+  onDeletePage?: ((page: BoardPage) => void) | undefined;
+  onRenameFolder?: ((folder: string) => void) | undefined;
+  onDeleteFolder?: ((folder: string) => void) | undefined;
   trashCount?: number | null | undefined;
   userLabel?: string | null;
   /** Profile avatar image URL (/api/media/<id>) when set. */
@@ -145,6 +151,10 @@ export function AppShell({
   pageCounts,
   onSelectPage,
   onNewPage,
+  onRenamePage,
+  onDeletePage,
+  onRenameFolder,
+  onDeleteFolder,
   trashCount,
   userLabel,
   avatarUrl,
@@ -427,23 +437,47 @@ export function AppShell({
               {groupPagesByFolder(pages ?? []).map((group) => (
                 <div key={group.folder ?? "__ungrouped"}>
                   {group.folder && (
-                    <p className="px-3 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      {group.folder}
-                    </p>
+                    <div className="group flex items-center gap-1 px-3 pb-0.5 pt-2">
+                      <p className="min-w-0 flex-1 truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                        {group.folder}
+                      </p>
+                      {onRenameFolder && (
+                        <button type="button" onClick={() => onRenameFolder(group.folder ?? "")} aria-label={`Rename folder ${group.folder}`} title={`Rename folder ${group.folder}`} className="rounded-full p-1 text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-slate-700 focus:opacity-100 group-hover:opacity-100">
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                      {onDeleteFolder && (
+                        <button type="button" onClick={() => onDeleteFolder(group.folder ?? "")} aria-label={`Delete folder ${group.folder}`} title={`Delete folder ${group.folder}`} className="rounded-full p-1 text-slate-400 opacity-0 transition hover:bg-red-100 hover:text-red-600 focus:opacity-100 group-hover:opacity-100">
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   )}
                   {group.pages.map((page) => (
-                    <button
-                      key={page.id}
-                      type="button"
-                      onClick={() => onSelectPage?.(page.id)}
-                      aria-pressed={activePageId === page.id}
-                      className={navItemClass(activePageId === page.id)}
-                      title={`${page.folder ? `${page.folder} / ` : ""}${page.name} — everything posted to this page, across all apps`}
-                    >
-                      <Folder className="size-5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{page.name}</span>
-                      <NavCount value={pageCounts?.[page.id]} />
-                    </button>
+                    <div key={page.id} className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => onSelectPage?.(page.id)}
+                        aria-pressed={activePageId === page.id}
+                        className={navItemClass(activePageId === page.id)}
+                        style={page.id !== "main" && (onRenamePage || onDeletePage) ? { paddingRight: "3.75rem" } : undefined}
+                        title={`${page.folder ? `${page.folder} / ` : ""}${page.name} — everything posted to this page, across all apps`}
+                      >
+                        <Folder className="size-5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{page.name}</span>
+                        <NavCount value={pageCounts?.[page.id]} />
+                      </button>
+                      {page.id !== "main" && onRenamePage && (
+                        <button type="button" onClick={() => onRenamePage(page)} aria-label={`Rename page ${page.name}`} title={`Rename page ${page.name}`} className="absolute right-9 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 opacity-0 transition hover:bg-slate-200 hover:text-slate-700 focus:opacity-100 group-hover:opacity-100">
+                          <Pencil className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                      {page.id !== "main" && onDeletePage && (
+                        <button type="button" onClick={() => onDeletePage(page)} aria-label={`Delete page ${page.name}`} title={`Delete page ${page.name}`} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 opacity-0 transition hover:bg-red-100 hover:text-red-600 focus:opacity-100 group-hover:opacity-100">
+                          <Trash2 className="size-3.5" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               ))}

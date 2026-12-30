@@ -8,6 +8,8 @@ import {
   noteToPayload,
   parseTaskDue,
   parseAppView,
+  parseDriveFileRef,
+  renamedDriveFileText,
   type BoardNoteLike,
   type ContactInput,
   type DashboardAppView,
@@ -426,4 +428,69 @@ export function promptNewPageName(): string | null {
 export function promptNewPageFolder(): string {
   const folder = window.prompt("Folder for this page (leave blank for no folder):", "");
   return folder === null ? "" : folder.trim().slice(0, 40);
+}
+
+/** Prompt to rename a page (sidebar ✎); null = cancelled/empty. */
+export function promptRenamePage(current: string): string | null {
+  const name = window.prompt("Rename page:", current);
+  if (name === null) return null;
+  const trimmed = name.trim();
+  return trimmed || null;
+}
+
+/** Prompt for a page's folder while editing it; null = cancelled (keep current). */
+export function promptEditPageFolder(current: string): string | null {
+  const folder = window.prompt("Folder for this page (leave blank for no folder):", current);
+  return folder === null ? null : folder.trim().slice(0, 40);
+}
+
+/** Prompt to rename a folder (sidebar ✎); null = cancelled/empty. */
+export function promptRenameFolder(current: string): string | null {
+  const name = window.prompt("Rename folder:", current);
+  if (name === null) return null;
+  const trimmed = name.trim();
+  return trimmed || null;
+}
+
+/** Rename a Drive file sticky (its filename line); the stored file is untouched. */
+export async function renameStickyFile(
+  deps: { postBoard: DashboardCreateDeps["postBoard"]; setBusy: (busy: boolean) => void; setNotice: (notice: string | null) => void },
+  note: BoardNoteLike,
+  name: string,
+): Promise<boolean> {
+  return toggleNoteText(deps, note, (text) => renamedDriveFileText(text, name), {
+    done: "File renamed.",
+    fail: "Could not rename the file. Try again from the board.",
+  });
+}
+
+/** Permanently delete one stored media blob (server refuses while other live stickies use it). */
+export async function deleteMediaById(mediaId: number): Promise<boolean> {
+  try {
+    const response = await fetch(`/api/media/${mediaId}`, { method: "DELETE", credentials: "include" });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Delete a file sticky for good: trash the sticky, then remove its stored blob(s). */
+export async function deleteStickyFile(
+  deps: { postBoard: DashboardCreateDeps["postBoard"]; setBusy: (busy: boolean) => void; setNotice: (notice: string | null) => void },
+  note: BoardNoteLike,
+): Promise<boolean> {
+  const ids = new Set<number>();
+  const ref = parseDriveFileRef(note.text);
+  if (ref) ids.add(ref.id);
+  for (const id of [note.image_media_id, note.drawing_media_id, note.audio_media_id])
+    if (typeof id === "number" && id > 0) ids.add(id);
+  deps.setBusy(true);
+  deps.setNotice(null);
+  const ok = await deps.postBoard({ notes: [], deleted: [note.client_key] });
+  if (ok) {
+    for (const id of ids) await deleteMediaById(id);
+    deps.setNotice("File deleted — the sticky is in Trash and the stored file was removed.");
+  } else deps.setNotice("Could not delete the file. Try again from the board.");
+  deps.setBusy(false);
+  return ok;
 }

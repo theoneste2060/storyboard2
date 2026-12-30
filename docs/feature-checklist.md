@@ -79,7 +79,7 @@
 - [x] Calendar view by sticky dates + Upcoming due-tasks (calendar year/month/week/day + dashboard banner)
 - [x] Timeline view grouped by sticky date
 - [x] Mind-map view from #hashtags (SVG graph)
-- [x] Multi-board / folders / categories — board pages are the boards (synced in both DB modes via `/api/pages-store`): pages now carry an optional `folder` (prompted on create, blank = ungrouped), the sidebar Pages menu groups pages under folder headings, the board picker shows `Folder / Page`, and folders round-trip through both stores (dashboard + board sanitize mirrors) and server sync; categories are the hashtag Labels + proper Tags
+- [x] Multi-board / folders / categories — board pages are the boards (synced in both DB modes via `/api/pages-store`): pages now carry an optional `folder` (prompted on create, blank = ungrouped), the sidebar Pages menu groups pages under folder headings, the board picker shows `Folder / Page`, and folders round-trip through both stores (dashboard + board sanitize mirrors) and server sync; pages/folders are fully editable and deletable — sidebar ✎/🗑 per page (rename + move folder) and per folder (rename / delete = ungroup, pages kept), Drive folder chips carry the same actions, and the board's rename prompt now edits name + folder (Main protected; deleting a page moves its stickies to Main); categories are the hashtag Labels + proper Tags
 - [x] Hashtag labels (#tag in text: board tag select + dashboard sidebar, with counts)
 - [x] Tags + note_tags tables/UI — real `tags`/`note_tags` tables in SQLite mode (`/api/tags`, `/api/note-tags` assign/remove, `/api/tags/delete`; Supabase mode returns an honest 501 until the Phase 1 tables land): assign/remove tags in the reading view, filter the dashboard from the sidebar **Tags** section with per-tag counts; proper tags sit beside the legacy #hashtag labels
 - [x] Pin / favourite / star — ★ text convention: sidebar **Important** filter + count, ☆/★ toggle in the reading view, amber ★ badge on rows (works without the Phase 1 schema)
@@ -107,7 +107,7 @@
 
 ## Google-app dashboard & cross-app tags (new request) — 10/10
 
-- [x] Drive page (`/dashboard?view=files`): upload documents (pdf/office/odf/txt/csv/md/json/rtf), images (jpg/png/gif/webp/bmp/avif), zip/rar/7z archives, videos (mp4/webm/mov/avi/3gp/mpeg) and audio — folders = board pages, multi-type "Add new" upload, 25 MB cap; reading view plays videos, embeds nothing for docs and shows an Open card instead
+- [x] Drive page (`/dashboard?view=files`): upload documents (pdf/office/odf/txt/csv/md/json/rtf), images (jpg/png/gif/webp/bmp/avif), zip/rar/7z archives, videos (mp4/webm/mov/avi/3gp/mpeg) and audio — folders = board pages, multi-type "Add new" upload, 25 MB cap; reading view plays videos, embeds nothing for docs and shows an Open card instead; every file card carries ✎ rename (edits the sticky's filename line) and 🗑 delete (sticky to Trash + stored blob removed via `DELETE /api/media/:id`, refused while another live sticky or your profile photo uses the file), and board Trash gained permanent **Delete forever** / **Empty trash** (`POST /api/trash/delete`, both DB modes, blobs cleaned up once unused)
 - [x] YouTube page (`/dashboard?view=watch`): primary “Add new” (saves a link) + Add link / Add screenshot; watch tiles with real YouTube thumbnails, uploaded videos playable inline
 - [x] Calendar traces years, months, weeks, days: Year (12 mini-months, notes counted + highlighted, drill-down), Month (grid), Week (7 day columns with chips, Today highlight), Day (full agenda list) — prev/next/Today navigation at every scale, "+ Add new" creates a sticky on the anchored date
 - [x] Messages has its own page (`/dashboard?view=messages`, dock-linked): full message list with "Add new" (compose) + "Screenshot" actions; home dashboard keeps Overview + inbox
@@ -125,7 +125,7 @@
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 233/233 pass (21 files)
+- [x] Tests: 236/236 pass (21 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`

@@ -214,6 +214,78 @@ describe('SQLite fallback API', () => {
     const stranger = await storyboardApi(req(`/api/media/${mediaId}`, { cookie: otherCookie }));
     expect(stranger.status).toBe(404);
   });
+
+  it('refuses media delete while in use, deletes the blob once trashed, and permanently deletes trash', async () => {
+    const cookie = await signup(uniqEmail('mediadel'));
+    const upload = await storyboardApi(
+      req('/api/media/upload', {
+        method: 'POST',
+        cookie,
+        body: { kind: 'photo', mime: 'image/png', size: 4, filename: 'del.png' },
+      }),
+    );
+    expect(upload.status).toBe(200);
+    const uploadBody: unknown = await upload.json();
+    const mediaId = JSON.stringify(uploadBody).match(/"media_id":(\d+)/)?.[1] ?? '';
+    const uploadUrl = JSON.stringify(uploadBody).match(/"upload_url":"([^"]+)"/)?.[1] ?? '';
+    expect(mediaId).not.toBe('');
+    await storyboardApi(
+      new Request(`${ORIGIN}${uploadUrl}`, {
+        method: 'PUT',
+        headers: { Origin: ORIGIN, Cookie: cookie, 'Content-Type': 'image/png' },
+        body: new Uint8Array([137, 80, 78, 71]),
+      }),
+    );
+    const note = {
+      client_key: 'k-media-del',
+      text: 'photo sticky',
+      x: 10, y: 20, w: 220, color: '#ffffff',
+      image_media_id: Number(mediaId),
+    };
+    const post = await storyboardApi(
+      req('/api/storyboard', { method: 'POST', body: { notes: [note], deleted: [] }, cookie }),
+    );
+    expect(post.status).toBe(200);
+
+    // Still referenced by a live sticky → refused.
+    const blocked = await storyboardApi(req(`/api/media/${mediaId}`, { method: 'DELETE', cookie }));
+    expect(blocked.status).toBe(409);
+
+    // Trash the sticky → blob deletable, then gone for everyone.
+    await storyboardApi(
+      req('/api/storyboard', { method: 'POST', body: { notes: [], deleted: ['k-media-del'] }, cookie }),
+    );
+    const gone = await storyboardApi(req(`/api/media/${mediaId}`, { method: 'DELETE', cookie }));
+    expect(gone.status).toBe(200);
+    const got = await storyboardApi(req(`/api/media/${mediaId}`, { cookie }));
+    expect(got.status).toBe(404);
+
+    // Permanent delete removes the trashed row for good.
+    const perm = await storyboardApi(
+      req('/api/trash/delete', { method: 'POST', body: { client_keys: ['k-media-del'] }, cookie }),
+    );
+    expect(perm.status).toBe(200);
+    const trash = await storyboardApi(req('/api/trash', { cookie }));
+    expect(JSON.stringify(await trash.json())).not.toContain('k-media-del');
+
+    // Empty-trash form clears whatever is trashed now.
+    await storyboardApi(
+      req('/api/storyboard', {
+        method: 'POST',
+        body: { notes: [{ client_key: 'k-media-del-2', text: 'bye', x: 0, y: 0, w: 220, color: '#ffffff' }], deleted: [] },
+        cookie,
+      }),
+    );
+    await storyboardApi(
+      req('/api/storyboard', { method: 'POST', body: { notes: [], deleted: ['k-media-del-2'] }, cookie }),
+    );
+    const emptied = await storyboardApi(
+      req('/api/trash/delete', { method: 'POST', body: { all: true }, cookie }),
+    );
+    expect(emptied.status).toBe(200);
+    const trashAfter = await storyboardApi(req('/api/trash', { cookie }));
+    expect(JSON.stringify(await trashAfter.json())).not.toContain('k-media-del-2');
+  });
 });
 
 function asRecord(value: unknown): Record<string, unknown> {

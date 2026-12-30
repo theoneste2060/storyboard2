@@ -609,3 +609,65 @@ export async function ownedMediaIds(userId: string, ids: number[]): Promise<Set<
     .all(userId, ...ids);
   return new Set(rows.map((r) => toNum(r['id'])));
 }
+
+export type MediaDeleteResult =
+  | { ok: true; storagePath: string }
+  | { ok: false; reason: 'missing' | 'avatar' | 'in-use' };
+
+/**
+ * Hard-delete a media blob once nothing live points at it: not the user's
+ * avatar and not referenced by any non-deleted note (attachment columns or
+ * a drive-file: text marker). Trashed notes keep dangling refs (FK SET NULL
+ * clears the columns; a drive-file marker would 404 if restored).
+ */
+export async function deleteMediaIfUnused(id: number, userId: string): Promise<MediaDeleteResult> {
+  const db = await getDb();
+  const media = await getMedia(id, userId);
+  if (!media) return { ok: false, reason: 'missing' };
+  const avatar = db.prepare('SELECT 1 FROM users WHERE id = ? AND avatar_media_id = ?').get(userId, id);
+  if (avatar) return { ok: false, reason: 'avatar' };
+  const refs = db
+    .prepare(
+      'SELECT COUNT(*) AS n FROM notes WHERE user_id = ? AND deleted = 0 AND (image_media_id = ? OR drawing_media_id = ? OR audio_media_id = ? OR text LIKE ?)',
+    )
+    .get(userId, id, id, id, `%drive-file:${id}:%`);
+  if (toNum(refs?.['n'] ?? 0) > 0) return { ok: false, reason: 'in-use' };
+  db.prepare('DELETE FROM media WHERE id = ? AND user_id = ?').run(id, userId);
+  return { ok: true, storagePath: media.storage_path };
+}
+
+/**
+ * Permanently delete notes (Trash "delete forever"): removes the rows and
+ * returns every media id they referenced so the caller can clean up blobs
+ * that are now unused.
+ */
+export async function hardDeleteNotes(
+  userId: string,
+  clientKeys: string[],
+): Promise<{ deleted: number; mediaIds: number[] }> {
+  if (!clientKeys.length) return { deleted: 0, mediaIds: [] };
+  const db = await getDb();
+  const placeholders = clientKeys.map(() => '?').join(', ');
+  const rows = db
+    .prepare(
+      `SELECT image_media_id, drawing_media_id, audio_media_id, text FROM notes WHERE user_id = ? AND client_key IN (${placeholders})`,
+    )
+    .all(userId, ...clientKeys);
+  const mediaIds = new Set<number>();
+  for (const row of rows) {
+    for (const field of ['image_media_id', 'drawing_media_id', 'audio_media_id']) {
+      const id = toNullableNum(row[field]);
+      if (id) mediaIds.add(id);
+    }
+    const text = typeof row['text'] === 'string' ? row['text'] : '';
+    for (const m of text.matchAll(/drive-file:(\d+):/gi)) mediaIds.add(Number(m[1]));
+  }
+  let deleted = 0;
+  withTransaction(db, () => {
+    const info = db
+      .prepare(`DELETE FROM notes WHERE user_id = ? AND client_key IN (${placeholders})`)
+      .run(userId, ...clientKeys);
+    deleted = toNum(info.changes);
+  });
+  return { deleted, mediaIds: [...mediaIds] };
+}

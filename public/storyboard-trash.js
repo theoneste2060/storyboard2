@@ -29,6 +29,17 @@ export function initializeTrash({ $, fetchOpts, loadBoard, isSignedIn }) {
             .then(function () { loadTrash(); return null; })
             .catch(function () { statusEl.textContent = "Could not restore. Try again from the board."; });
     }
+    function deleteForever(clientKeys, empty, statusEl) {
+        return fetch(location.origin + "/api/trash/delete", fetchOpts({ client_keys: clientKeys, all: !!empty }))
+            .then(function (r) { if (!r.ok)
+    throw new Error("HTTP " + r.status); return r.json(); })
+            .then(function () {
+            statusEl.textContent = empty ? "Trash emptied ✓" : "Deleted forever ✓";
+            loadTrash();
+            return null;
+        })
+            .catch(function () { statusEl.textContent = "Could not delete forever. Try again."; });
+    }
     function loadTrash() {
         const list = $("trashList"), statusEl = $("trashStatus");
         if (!isSignedIn()) {
@@ -61,14 +72,27 @@ export function initializeTrash({ $, fetchOpts, loadBoard, isSignedIn }) {
                 const btn = document.createElement("button");
                 btn.textContent = "Restore";
                 btn.addEventListener("click", function () { void restoreTrashNote(n, statusEl); });
+                const delBtn = document.createElement("button");
+                delBtn.textContent = "Delete forever";
+                delBtn.addEventListener("click", function () {
+                    if (confirm("Delete \"" + trashTitle(n) + "\" forever? This cannot be undone — its files go too."))
+                        void deleteForever([n.client_key], false, statusEl);
+                });
                 li.appendChild(info);
                 li.appendChild(btn);
+                li.appendChild(delBtn);
                 list.appendChild(li);
             });
             return null;
         })
             .catch(function () { statusEl.textContent = "Could not load trash. Check your connection and try again."; });
     }
+    const emptyBtn = $("trashEmptyBtn");
+    if (emptyBtn)
+        emptyBtn.addEventListener("click", function () {
+            if (confirm("Empty the trash? Every deleted sticky is deleted forever — this cannot be undone."))
+                void deleteForever([], true, $("trashStatus"));
+        });
     $("trashBtn").addEventListener("click", function () { $("trashOverlay").classList.add("open"); loadTrash(); });
     $("trashCloseBtn").addEventListener("click", function () { $("trashOverlay").classList.remove("open"); });
     $("trashOverlay").addEventListener("click", function (ev) { if (ev.target === $("trashOverlay"))

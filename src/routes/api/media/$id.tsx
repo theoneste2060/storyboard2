@@ -4,6 +4,10 @@ export const Route = createFileRoute('/api/media/$id')({
     GET: async ({ request }) => {
       const { storyboardApi } = await import('@/lib/storyboard-api.server');
       return storyboardApi(request);
+    },
+    DELETE: async ({ request }) => {
+      const { storyboardApi } = await import('@/lib/storyboard-api.server');
+      return storyboardApi(request);
     }
   } },
 });

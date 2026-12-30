@@ -32,6 +32,11 @@ import {
   type DashboardCreateDeps,
   promptNewPageName,
   promptNewPageFolder,
+  promptRenamePage,
+  promptEditPageFolder,
+  promptRenameFolder,
+  renameStickyFile,
+  deleteStickyFile,
   readInitialUrlParams,
   spawnNextOccurrence,
   submitComposeSticky,
@@ -54,6 +59,7 @@ import {
   noteTitle,
   pageNoteCounts,
   parseTaskNote,
+  type BoardPage,
   type MediaFilter,
   type SortMode,
   recordField,
@@ -144,6 +150,11 @@ function Dashboard() {
     assignCreated,
     assignToPage,
     createFolder: createBoardFolder,
+    setPageFolder: setBoardPageFolder,
+    renamePage: renameBoardPage,
+    deletePage: deleteBoardPage,
+    renameFolder: renameBoardFolder,
+    deleteFolder: deleteBoardFolder,
   } = useBoardPages(handleActivePageChange);
   const screenshotInputRef = useRef<HTMLInputElement>(null);
   const screenshotCaptionRef = useRef("Message screenshot");
@@ -301,6 +312,52 @@ function Dashboard() {
     createFolder(name, folder || undefined);
   }
 
+  /** Sidebar ✎: rename a page, then optionally move it to another folder. */
+  function askRenamePage(page: BoardPage) {
+    const name = promptRenamePage(page.name);
+    if (!name) return;
+    renameBoardPage(page.id, name);
+    const folder = promptEditPageFolder(page.folder ?? "");
+    if (folder !== null && folder !== (page.folder ?? "")) setBoardPageFolder(page.id, folder);
+    setNotice(`Page renamed to “${name}”.`);
+  }
+
+  /** Sidebar 🗑: delete a page — its stickies move to Main (board rule). */
+  function askDeletePage(page: BoardPage) {
+    if (!window.confirm(`Delete page “${page.name}”? Its stickies move to Main.`)) return;
+    deleteBoardPage(page.id);
+    setNotice(`Page “${page.name}” deleted — its stickies moved to Main.`);
+  }
+
+  /** Sidebar folder ✎: rename the folder on every page inside it. */
+  function askRenameFolder(folder: string) {
+    const name = promptRenameFolder(folder);
+    if (!name) return;
+    renameBoardFolder(folder, name);
+    setNotice(`Folder renamed to “${name}”.`);
+  }
+
+  /** Sidebar folder 🗑: delete the folder — pages stay, ungrouped. */
+  function askDeleteFolder(folder: string) {
+    if (!window.confirm(`Delete folder “${folder}”? Its pages stay, just ungrouped.`)) return;
+    deleteBoardFolder(folder);
+    setNotice(`Folder “${folder}” deleted — its pages are ungrouped.`);
+  }
+
+  async function renameFile(note: BoardNoteLike, name: string) {
+    if (busy) return;
+    await renameStickyFile({ postBoard, setBusy, setNotice }, note, name);
+  }
+
+  async function deleteFile(note: BoardNoteLike) {
+    if (busy) return;
+    const ok = await deleteStickyFile({ postBoard, setBusy, setNotice }, note);
+    if (ok) {
+      setSelectedKeys((prev) => prev.filter((k) => k !== note.client_key));
+      setReadingKey((prev) => (prev === note.client_key ? null : prev));
+    }
+  }
+
   function askScreenshot() {
     const caption = window.prompt("Caption for this message screenshot:", "Message screenshot");
     if (caption === null)
@@ -443,6 +500,7 @@ function Dashboard() {
       importantCount={importantCount} archivedCount={notes.length - liveNotes.length}
       hashtags={hashtags} tags={tagCounts(liveNotes)} activeTag={selectedTag} onSelectTag={(tag) => { setSelectedTag(tag); setPage(0); setAppView(null); }}
       pages={pagesState.pages} activePageId={validActivePageId} pageCounts={pageCounts} onSelectPage={selectBoardPage} onNewPage={askNewPage}
+      onRenamePage={askRenamePage} onDeletePage={askDeletePage} onRenameFolder={askRenameFolder} onDeleteFolder={askDeleteFolder}
       onTag={(tag) => { setQuery(tag); setPage(0); setReadingKey(null); }} trashCount={trashCount} userLabel={displayName || email} avatarUrl={avatarUrl}>
       <div className="px-3 py-4 sm:px-5">
         <StatusCards status={status} />
@@ -485,6 +543,8 @@ function Dashboard() {
             notes={visibleNotes} pages={pagesState.pages} activePageId={validActivePageId} onSelectPage={selectBoardPage}
             onCreateFolder={createFolder} onUploadFiles={(files) => void handleUploadFiles(files)} uploading={busy}
             onBack={() => setAppView(null)} onOpen={(note) => setReadingKey(note.client_key)}
+            onRenameFile={(note, name) => void renameFile(note, name)} onDeleteFile={(note) => void deleteFile(note)}
+            onRenamePage={askRenamePage} onDeletePage={askDeletePage}
           />
         )}
 
