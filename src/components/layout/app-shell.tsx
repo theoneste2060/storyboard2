@@ -318,7 +318,7 @@ export function AppShell({
         <aside
           className={cn(
             "fixed bottom-0 left-0 top-16 z-40 w-[268px] shrink-0 overflow-y-auto bg-[#f8fafd] pb-28 transition-transform duration-200",
-            "lg:sticky lg:h-[calc(100dvh-4rem)] lg:pb-24",
+            "lg:sticky lg:top-16 lg:h-[calc(100dvh-4rem)] lg:pb-24",
             navOpen ? "translate-x-0" : "-translate-x-full lg:-ml-[268px]",
           )}
           aria-label="Workspace navigation"
