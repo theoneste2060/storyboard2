@@ -1,3 +1,4 @@
+import { enqueueOutbox, isOfflineNow } from "./offline-sync";
 import {
   buildQuickCaptureNote,
   classifyUpload,
@@ -165,7 +166,8 @@ async function postTag(path: string, body: { client_key: string; tag: string }):
     });
     return response.ok;
   } catch {
-    return false;
+    // Offline: queue the tag write; it flushes on the next online moment.
+    return isOfflineNow() && enqueueOutbox(path, body);
   }
 }
 

@@ -180,8 +180,51 @@ export function createMediaUploader({ fetchOpts, apiBase, safeJson }) {
     };
 }
 
-/** Connectivity status + auto-resync of pending changes when back online. */
-export function initializeOnlineStatus({ isSignedIn, readPending, scheduleSync, setStatus }) {
+export const LAST_SYNC_KEY = "sticky_storyboard_last_sync_v1";
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Daily-cadence helpers (mirrored in src/lib/offline-sync.ts). */
+export function isDailySyncDue(lastSyncMs, nowMs) {
+    return lastSyncMs === null || nowMs - lastSyncMs >= DAY_MS;
+}
+
+export function shouldSyncOnTrigger(trigger, { pendingCount, lastSyncMs, nowMs, online }) {
+    if (!online)
+        return false;
+    const due = isDailySyncDue(lastSyncMs, nowMs);
+    const pending = pendingCount > 0;
+    switch (trigger) {
+        case "manual": return true;
+        case "load": return pending || due;
+        case "reconnect": return pending;
+        case "pagehide": return pending;
+        case "timer": return due;
+        default: return false;
+    }
+}
+
+export function readLastSyncAt(storage) {
+    if (!storage)
+        return null;
+    try {
+        const raw = storage.getItem(LAST_SYNC_KEY);
+        const value = raw ? Number(raw) : NaN;
+        return Number.isFinite(value) && value > 0 ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+export function saveLastSyncAt(storage, nowMs) {
+    if (!storage)
+        return;
+    try {
+        storage.setItem(LAST_SYNC_KEY, String(nowMs));
+    } catch { /* storage unavailable — the daily timer simply retries sooner */ }
+}
+
+/** Connectivity status + catch-up sync of pending changes when back online. */
+export function initializeOnlineStatus({ isSignedIn, readPending, onReconnect, setStatus }) {
     window.addEventListener("offline", function () {
         if (isSignedIn())
             setStatus("● Offline — changes are saved on this device and will sync when you reconnect", true);
@@ -192,7 +235,7 @@ export function initializeOnlineStatus({ isSignedIn, readPending, scheduleSync, 
         const pending = readPending();
         if (pending && (pending.notes.length || pending.deleted.length)) {
             setStatus("● Back online — syncing…");
-            scheduleSync();
+            onReconnect();
         }
         else
             setStatus("● Back online — connected");

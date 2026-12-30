@@ -48,7 +48,8 @@ async function fetchRemotePagesRaw(): Promise<string | null> {
   }
 }
 
-/** Fire-and-forget push; failures self-heal on next load (local stays newer). */
+/** Push at sync moments only (load reconcile below); localStorage is the
+ *  instant working copy, the server copy catches up daily/on reopen. */
 function pushRemotePages(raw: string) {
   void fetch("/api/pages-store", {
     method: "POST",
@@ -67,7 +68,6 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
   const pagesRef = useRef(pagesState);
   const activePageRef = useRef<string | null>(null);
   const updatedAtRef = useRef<string | null>(null);
-  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const persistLocal = useCallback((store: PagesStoreLike, updatedAt: string | null) => {
     try {
@@ -77,13 +77,8 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
     }
   }, []);
 
-  const schedulePush = useCallback(() => {
-    if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
-    pushTimerRef.current = setTimeout(() => {
-      pushTimerRef.current = null;
-      pushRemotePages(serializePagesStoreWithMeta(pagesRef.current, updatedAtRef.current));
-    }, 600);
-  }, []);
+  // No timed push: edits persist locally at once and reach the server at
+  // the next sync moment (the load reconcile above pushes when local wins).
 
   // Load local pages instantly, then reconcile with the server copy
   // (last-write-wins by updatedAt) so pages follow across devices.
@@ -128,13 +123,6 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
     };
   }, [persistLocal]);
 
-  useEffect(
-    () => () => {
-      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
-    },
-    [],
-  );
-
   const persistPages = useCallback(
     (next: PagesStoreLike) => {
       const updatedAt = new Date().toISOString();
@@ -142,9 +130,8 @@ export function useBoardPages(onActivePageChange: (pageId: string | null) => voi
       pagesRef.current = next;
       setPagesState(next);
       persistLocal(next, updatedAt);
-      schedulePush();
     },
-    [persistLocal, schedulePush],
+    [persistLocal],
   );
 
   const selectPage = useCallback((pageId: string | null) => {

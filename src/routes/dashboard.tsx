@@ -41,6 +41,9 @@ import {
   spawnNextOccurrence,
   submitComposeSticky,
 } from "@/lib/dashboard-create";
+import { markSyncedNow, offlineDashboardNotes, saveDashboardCache } from "@/lib/offline-sync";
+import { usePostBoard } from "@/components/dashboard/use-post-board";
+import { useOutboxFlush } from "@/components/dashboard/use-outbox-flush";
 import { cn } from "@/lib/utils";
 import {
   STICKY_PALETTE,
@@ -206,11 +209,20 @@ function Dashboard() {
         if (typeof avatarId === "number" && avatarId > 0) setAvatarUrl(`/api/media/${avatarId}`);
         const boardBody: unknown = await board.json();
         const serverNotes = recordField(boardBody, "notes");
-        setNotes(isNoteArray(serverNotes) ? serverNotes : []);
+        const serverNoteList = isNoteArray(serverNotes) ? serverNotes : [];
+        setNotes(serverNoteList);
+        saveDashboardCache(serverNoteList);
+        markSyncedNow();
         setStatus("ready");
         void trashPromise;
       } catch {
-        if (!cancelled) setStatus("error");
+        if (cancelled) return;
+        const offlineNotes = offlineDashboardNotes();
+        if (offlineNotes && isNoteArray(offlineNotes)) {
+          setNotes(offlineNotes);
+          setStatus("ready");
+          setNotice("Offline \u2014 showing your last synced board. Changes save on this device and sync when you reconnect.");
+        } else setStatus("error");
       }
     }
 
@@ -220,28 +232,8 @@ function Dashboard() {
     };
   }, [refreshTick]);
 
-  async function postBoard(body: { notes: unknown[]; deleted: string[] }): Promise<boolean> {
-    try {
-      const response = await fetch("/api/storyboard", {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) return false;
-      const saved = recordField(payload, "notes");
-      if (isNoteArray(saved)) setNotes(saved);
-      const conflicts = recordField(payload, "conflicts");
-      if (Array.isArray(conflicts) && conflicts.length > 0) {
-        setNotice("Kept the newer saved version of a sticky edited elsewhere — your board now shows the latest.");
-      }
-      return true;
-    } catch {
-      return false;
-    }
-  }
-
+  useOutboxFlush(() => setRefreshTick((t) => t + 1));
+  const postBoard = usePostBoard(setNotes, setNotice);
   function createDeps(): DashboardCreateDeps {
     return {
       ready: status === "ready",

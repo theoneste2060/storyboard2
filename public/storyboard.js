@@ -1,6 +1,6 @@
 import { creationDate, duplicateFields, textAlign, textPosition, removeAttachment } from './storyboard-note-state.js';
 import { autoSizeTextarea, createNoteLayoutTools, iconButton } from './storyboard-note-ui.js';
-import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes } from './storyboard-sync-state.js';
+import { createPendingPersistence, createMediaUploader, initializeOnlineStatus, mergePendingNotes, readLastSyncAt, saveLastSyncAt, shouldSyncOnTrigger } from './storyboard-sync-state.js';
 import { initializeZoom } from './storyboard-zoom.js';
 import { initializeBoardChrome, toggleArchivedText, toggleTaskText } from './storyboard-chrome.js';
 import { createRecurrenceSpawner } from './storyboard-recurrence.js';
@@ -40,7 +40,19 @@ const { refreshTokenInfo } = initializeSettings({
     },
 });
 const uploadData = createMediaUploader({ fetchOpts, apiBase, safeJson });
-initializeOnlineStatus({ isSignedIn: () => loggedIn || !!settings.token, readPending: readPendingForCurrentUser, scheduleSync, setStatus });
+initializeOnlineStatus({ isSignedIn: () => loggedIn || !!settings.token, readPending: readPendingForCurrentUser, onReconnect: () => { void syncNow(); }, setStatus });
+function lastSyncMs() { try { return readLastSyncAt(localStorage); } catch { return null; } }
+/* Offline-first rhythm: edits save locally at once; the server (backup) is
+   synced on a daily cadence plus brief catch-ups at online moments --
+   app load/reconnect with pending work, app close/hide, hourly due check. */
+function catchUpSync(trigger) {
+    if (!loggedIn || !shouldSyncOnTrigger(trigger, { pendingCount: pendingStore.dirty ? 1 : 0, lastSyncMs: lastSyncMs(), nowMs: Date.now(), online: navigator.onLine }))
+        return;
+    void syncNow();
+}
+setInterval(function () { catchUpSync("timer"); }, 60 * 60 * 1000);
+document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") { saveLocal(); catchUpSync("pagehide"); } });
+window.addEventListener("pagehide", function () { saveLocal(); catchUpSync("pagehide"); });
 let detectedServerOrigin = "", serverMode = false, loggedIn = false;
 function apiBase() {
     const b = location.origin;
@@ -335,7 +347,7 @@ function makeDraggable(el, handle, n) {
     });
 }
 /* ---------- sync with the mobile/server app ---------- */
-let syncTimer = null, syncBusy = false, editRevision = 0;
+let syncBusy = false, editRevision = 0;
 function loadBoard() {
     return fetch(location.origin + "/api/storyboard", fetchOpts()).then(function (r) { if (!r.ok)
     throw new Error("Could not load your board"); return r.json(); }).then(function (j) {
@@ -345,7 +357,7 @@ function loadBoard() {
         pendingStore.setLoaded(true);
         pendingStore.setDirty(!!(pending && (pending.notes.length || pending.deleted.length)));
         render();
-        if (pendingStore.dirty) { setStatus("● Restored unsynced changes — syncing…"); scheduleSync(); } else setStatus("● Board loaded ✓");
+        if (shouldSyncOnTrigger("load", { pendingCount: pendingStore.dirty ? 1 : 0, lastSyncMs: lastSyncMs(), nowMs: Date.now(), online: navigator.onLine })) { setStatus("● Syncing…"); void syncNow(); } else setStatus("● Board loaded ✓");
         return null;
     }).catch(function (e) {
         const pending = readPendingForCurrentUser();
@@ -361,7 +373,7 @@ function loadBoard() {
 function boardConflictNotice(count) {
     setStatus("● Conflict: " + count + " sticky changed elsewhere — the newer saved version was kept.", true);
 }
-function scheduleSync() { editRevision++; pendingStore.markDirty(); saveLocal(); setStatus("● Saving locally…"); clearTimeout(syncTimer); syncTimer = setTimeout(function () { return syncNow(); }, 900); }
+function scheduleSync() { editRevision++; pendingStore.markDirty(); saveLocal(); setStatus("● Saved on this device ✓ — backs up daily/on reconnect (Sync now anytime)"); }
 function absUrl(u) { if (!u)
     return u; return u.indexOf("http") == 0 ? u : (apiBase() + u); }
 function syncNow() {
@@ -446,6 +458,7 @@ function syncNow() {
         render();
         const d = new Date();
         setStatus("● Synced ✓ " + ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2) + ":" + ("0" + d.getSeconds()).slice(-2));
+        try { saveLastSyncAt(localStorage, Date.now()); } catch { /* daily timer retries sooner */ }
         return null;
     }).catch(function () {
         setStatus("● Sync failed — changes are saved locally on this device. Retry Sync now.", true);
