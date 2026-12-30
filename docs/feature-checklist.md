@@ -98,7 +98,7 @@
 - [x] Client-side instant search (board Ctrl+K + dashboard top search)
 - [x] Server search endpoint `GET /api/search` (owner-scoped, tested); instant client search remains primary
 - [x] OCR for images (Phase 3) — on-device Tesseract.js (lazy-loaded from CDN on first use, nothing bundled) reads the words in a screenshot/photo sticky from the reading view; the result drops into the searchable `text in image:` editor (review, then save). In-document OCR still pending
-- [x] Searchable voice notes & screenshots — a `transcript:` block (voice) or `text in image:` block (screenshot/photo) saved on the sticky makes its spoken/shown words match dashboard search, board Ctrl+K and server search; reading view edits it with optional Web Speech dictation (typed/pasted fallback), titles/snippets strip the block, rows carry a 🔎 chip, and recurrence/due parsing ignores transcript words
+- [x] Searchable voice notes & screenshots — a `transcript:` block (voice) or `text in image:` block (screenshot/photo) saved on the sticky makes its spoken/shown words match dashboard search, board Ctrl+K and server search; reading view edits it with optional Web Speech dictation (typed/pasted fallback), titles/snippets strip the block, rows carry a 🔎 chip, and recurrence/due parsing ignores transcript words; on-device Whisper (Transformers.js, lazy-loaded) auto-transcribes board voice recordings and offers one-click transcription in the reading view
 - [x] PDF viewer + annotations (Phase 3) — Drive stickies now carry their mime in the marker (`drive-file:<id>:<category>:<mime>`); opening a PDF sticky renders it inline (embed, with an Open/download button) and 📝 annotations typed below are saved on the sticky and listed under the document. Other document types still open/download externally
 - [x] Knowledge-graph-lite: hashtag mind map on the board (full graph needs link fields)
 - [x] Story-Board AI assistant — Ask-my-board panel (`/dashboard?view=assistant`, top-bar Story AI button + board ✨): on-device semantic search (Transformers.js embeddings, content-hash cache, keyword fallback) ranks stickies locally, then an optional free-tier LLM (Groq/Gemini/OpenRouter, server-held key via env) answers with cited sources; without a key it degrades to search-only
@@ -125,7 +125,7 @@
 - [x] Service-worker PWA shell (`/sw.js` caches app assets; board restores offline from pending snapshot)
 - [x] Quick capture — press **N**/**Alt+N** on any signed-in page (dashboard + board) to capture a sticky (Ctrl+Enter saves, Esc closes, date picker); PWA **Install Scylla** button in the sidebar; Web Share Target — sharing to Scylla opens the composer prefilled (`?title=&text=&url=`, params cleaned after read)
 - [x] Accessibility basics: visible focus styles, ARIA labels, keyboard-operable lists (full WCAG audit pending)
-- [x] Tests: 229/229 pass (20 files)
+- [x] Tests: 233/233 pass (21 files)
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`

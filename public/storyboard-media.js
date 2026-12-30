@@ -1,5 +1,7 @@
 import { initializeCropper } from "./storyboard-crop.js";
 import { icon } from "./storyboard-note-ui.js";
+import { transcribeAudio } from "./storyboard-whisper.js";
+import { withMediaText } from "./storyboard-text-tools.js";
 
 function readFileAsData(f, cb) { const r = new FileReader(); r.addEventListener("load", function () { cb(r.result); }); r.readAsDataURL(f); }
 function voiceTip(btn, label) {
@@ -162,6 +164,19 @@ $("saveDrawBtn").addEventListener("click", function () {
 })();
 /* ---------- voice notes ---------- */
 let recorder = null, recChunks = [], voiceNote = null, recTimer = null;
+function transcribeRecorded(note, blob) {
+    setStatus("🎙️ Transcribing voice note on-device…");
+    transcribeAudio(blob, function (msg) { setStatus("🎙️ " + msg); }).then(function (text) {
+        if (!text) { setStatus("No speech heard in that recording."); return; }
+        if (note.locked) return;
+        note.text = withMediaText(note.text || "", "transcript", text);
+        render();
+        scheduleSync();
+        setStatus("● Voice transcribed ✓ — search can find it");
+    }).catch(function () {
+        setStatus("Voice transcription unavailable here — add a transcript from the reading view.", true);
+    });
+}
 function toggleVoice(n, btn) {
     if (n.locked) {
         setStatus("🔒 Sticky is locked — unlock it to edit", true);
@@ -196,7 +211,7 @@ function toggleVoice(n, btn) {
             stream.getTracks().forEach(function (t) { t.stop(); });
             const blob = new Blob(recChunks, { type: recorder.mimeType || "audio/webm" });
             const r = new FileReader();
-            r.addEventListener("load", function () { n.audio_data = r.result; n.audio_mime = blob.type; n.audio_media_id = null; n.audio_url = null; render(); scheduleSync(); });
+            r.addEventListener("load", function () { n.audio_data = r.result; n.audio_mime = blob.type; n.audio_media_id = null; n.audio_url = null; render(); scheduleSync(); transcribeRecorded(n, blob); });
             r.readAsDataURL(blob);
             recorder = null;
             voiceNote = null;
