@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 
 import { QuickCapture } from "@/components/layout/quick-capture";
-import { InstallAppButton } from "@/components/layout/pwa-install";
+import { InstallAppButton, OfflineBanner } from "@/components/layout/pwa-install";
 import { ShellAccountLinks } from "@/components/layout/shell-account-links";
 import { ShellTagsSection } from "@/components/layout/shell-tags-section";
 import { AppDock, BrandSvg, ContactsLogo, CALENDAR_LOGO, DRIVE_LOGO, MESSAGES_LOGO, YOUTUBE_LOGO, navItemClass } from "@/components/layout/app-dock";
@@ -530,6 +530,7 @@ export function AppShell({
             </p>
             <ShellAccountLinks userLabel={userLabel} avatarUrl={avatarUrl} />
           </div>
+          <OfflineBanner />
           <InstallAppButton />
         </aside>
 

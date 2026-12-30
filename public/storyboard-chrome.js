@@ -594,8 +594,12 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             setStatus("● Undo — sticky restored ✓");
     });
     try {
-        if ("serviceWorker" in navigator)
+        if ("serviceWorker" in navigator) {
+            const hadSW = !!navigator.serviceWorker.controller;
+            let swReloaded = false;
+            navigator.serviceWorker.addEventListener("controllerchange", function () { if (!hadSW || swReloaded) return; swReloaded = true; location.reload(); });
             navigator.serviceWorker.register("/sw.js").catch(function () { /* offline cache is progressive enhancement */ });
+        }
     } catch { /* unsupported */ }
 
     let savedBg = "bigogwe";

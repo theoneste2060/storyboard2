@@ -1,6 +1,8 @@
 {
   "name": "Scylla",
   "short_name": "Scylla",
+  "lang": "en",
+  "dir": "ltr",
   "description": "Private sticky notes, images, drawings and voice recordings.",
   "id": "/",
   "start_url": "/dashboard",
@@ -22,6 +24,52 @@
       "url": "url"
     }
   },
+  "shortcuts": [
+    {
+      "name": "Open board",
+      "short_name": "Board",
+      "description": "Your freeform sticky board",
+      "url": "/board",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Today's journal",
+      "short_name": "Journal",
+      "description": "Write today's journal entry",
+      "url": "/dashboard?view=journal",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ask my board",
+      "short_name": "Ask AI",
+      "description": "Ask your stickies questions",
+      "url": "/dashboard?view=assistant",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Drive files",
+      "short_name": "Files",
+      "description": "Documents, images and recordings",
+      "url": "/dashboard?view=files",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/images/pwa/board.jpg",
+      "sizes": "1280x889",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Scylla board — freeform sticky board"
+    },
+    {
+      "src": "/images/pwa/dashboard.jpg",
+      "sizes": "1280x889",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "Scylla dashboard — stickies, Drive files and filters"
+    }
+  ],
   "icons": [
     {
       "src": "/icons/icon-192.png",

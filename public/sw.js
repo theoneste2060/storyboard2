@@ -1,7 +1,7 @@
 // Scylla service worker: app-shell caching for faster loads + offline
 // board restore (the pending snapshot in storyboard-sync-state.js carries
 // the user's stickies; this worker only caches static shell assets).
-const CACHE = "storyboard-shell-v23";
+const CACHE = "storyboard-shell-v24";
 const SHELL = [
     "/dashboard",
     "/board",
@@ -22,6 +22,7 @@ const SHELL = [
     "/storyboard-selection.js",
     "/storyboard-password-reset.js",
     "/manifest.webmanifest",
+    "/offline.html",
     "/icons/icon-192.png",
     "/icons/icon-512.png",
     "/images/bigogwe.jpg",
@@ -62,7 +63,13 @@ self.addEventListener("fetch", function (event) {
                     }
                     return response;
                 })
-                .catch(function () { return cached; });
+                .catch(function () {
+                    // Offline navigation to an uncached page gets the branded
+                    // offline page instead of the browser error screen.
+                    if (event.request.mode === "navigate")
+                        return cached || caches.match("/offline.html");
+                    return cached;
+                });
             return cached || network;
         })
     );

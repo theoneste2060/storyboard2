@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1a73e8">
+<title>Scylla — offline</title>
+<link rel="icon" href="/icons/icon-192.png">
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #f8fafd; color: #1f2937; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 26rem; padding: 2rem 1.5rem; text-align: center; }
+  img { width: 72px; height: 72px; }
+  h1 { font-size: 1.4rem; margin: 1rem 0 0.5rem; }
+  p { color: #5f6368; line-height: 1.55; margin: 0.5rem 0; }
+  .row { display: flex; gap: 0.75rem; justify-content: center; margin-top: 1.25rem; flex-wrap: wrap; }
+  button, a.btn { border-radius: 999px; padding: 0.6rem 1.25rem; font-size: 0.95rem; font-weight: 600; cursor: pointer; text-decoration: none; }
+  button { border: 0; background: #1a73e8; color: #fff; }
+  a.btn { border: 1px solid #dadce0; background: #fff; color: #1a73e8; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/icons/icon-192.png" alt="Scylla">
+  <h1>You&rsquo;re offline</h1>
+  <p>Scylla can&rsquo;t reach the network right now. Your board still works offline with your saved stickies &mdash; changes made there sync when you&rsquo;re back online.</p>
+  <div class="row">
+    <button type="button" onclick="location.reload()">Try again</button>
+    <a class="btn" href="/board">Open the board</a>
+  </div>
+</main>
+<script>
+  window.addEventListener("online", function () { location.reload(); });
+</script>
+</body>
+</html>
