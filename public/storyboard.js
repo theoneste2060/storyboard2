@@ -485,19 +485,25 @@ function applySignedInUser(user) {
         catch { /* Browser storage may be unavailable. */ }
     }
 }
-function showLogin() { $("loginOverlay").classList.add("open"); $("logoutBtn").style.display = "none"; $("loginPass").value = ""; $("loginError").textContent = ""; setTimeout(function () { const e = $("loginPass"); if (e)
+function showLogin() { $("loginOverlay").classList.add("open"); $("logoutBtn").style.display = "none"; $("loginPass").value = ""; $("loginError").textContent = ""; updatePinDots(); setTimeout(function () { const e = $("loginPass"); if (e)
     e.focus(); }, 50); }
 function hideLogin() { $("loginOverlay").classList.remove("open"); if (serverMode)
     $("logoutBtn").style.display = ""; }
+function updatePinDots() { const dots = $("pinDots"); if (!dots) return; const n = $("loginPass").value.length; const shown = Math.min(n, 24); let html = ""; for (let i = 0; i < shown; i++) html += "<span></span>"; if (n > 24) html += "<b>+" + (n - 24) + "</b>"; dots.innerHTML = html; }
+function shakeLoginCard() { const card = $("loginForm"); if (!card) return; card.classList.remove("shake"); setTimeout(function () { card.classList.add("shake"); setTimeout(function () { card.classList.remove("shake"); }, 450); }, 20); }
+$("loginPass").addEventListener("input", updatePinDots);
+updatePinDots();
 $("loginForm").querySelectorAll("[data-digit]").forEach(function (button) {
     button.addEventListener("click", function () {
         $("loginPass").value += button.dataset.digit;
         $("loginError").textContent = "";
+        updatePinDots();
     });
 });
 $("keypadDelete").addEventListener("click", function () {
     $("loginPass").value = $("loginPass").value.slice(0, -1);
     $("loginError").textContent = "";
+    updatePinDots();
 });
 $("passwordToggle").addEventListener("click", function () {
     const visible = $("loginPass").type === "password";
@@ -523,6 +529,7 @@ $("loginForm").addEventListener("submit", function (ev) {
             saveLocal();
             hideLogin();
             $("loginPass").value = "";
+            updatePinDots();
             setStatus("● Signed in as " + ((j.user && j.user.email) || "you") + " — loading…");
             return loadBoard();
         }
@@ -531,10 +538,11 @@ $("loginForm").addEventListener("submit", function (ev) {
             errEl.textContent = j.message || "Check your email for the confirmation link, then sign in.";
         }
         else {
+            shakeLoginCard();
             errEl.textContent = j.error || "Could not unlock. Try again.";
         }
         return null;
-    }).catch(function (e) { errEl.textContent = "Could not reach the server (" + e.message + ")."; }).finally(function () { $("loginSubmit").disabled = false; });
+    }).catch(function (e) { shakeLoginCard(); errEl.textContent = "Could not reach the server (" + e.message + ")."; }).finally(function () { $("loginSubmit").disabled = false; });
 });
 $("logoutBtn").addEventListener("click", function () {
     fetch(location.origin + "/api/auth/logout", { method: "POST", credentials: "include" }).catch(function () { }).then(function () {

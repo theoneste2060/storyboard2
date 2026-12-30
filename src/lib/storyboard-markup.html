@@ -75,6 +75,12 @@
   .login-card{background:transparent;padding:28px 26px;width:340px;max-width:94vw}
   .login-card .login-logo{display:block;width:64px;height:64px;margin:0 auto 14px;border-radius:16px;box-shadow:0 8px 24px rgba(26,115,232,.35);animation:scyllaBob 1.8s ease-in-out infinite}
   @keyframes scyllaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+  .pin-dots{display:flex;gap:7px;justify-content:center;align-items:center;min-height:14px;margin:12px 0 2px}
+  .pin-dots span{width:9px;height:9px;border-radius:50%;background:#1a73e8;opacity:.9}
+  .pin-dots b{font-size:11px;color:#5f6368}
+  @keyframes scyllaShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+  .login-card.shake{animation:scyllaShake .4s ease-in-out}
+  @media (prefers-reduced-motion: reduce){.login-card .login-logo{animation:none}.login-card.shake{animation:none}}
   .login-card h2{margin:0 0 4px;font-size:21px;color:#202124}
   .login-card p{margin:6px 0;color:#5f6368;font-size:13.5px}
   .login-card label{display:block;margin:12px 0 0;font-size:13px;color:#5f6368}
@@ -471,6 +477,7 @@
       <input type="password" id="loginPass" aria-label="Password" required autocomplete="current-password">
       <button type="button" id="passwordToggle" class="password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="loginPass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>
     </div>
+    <div class="pin-dots" id="pinDots" aria-hidden="true"></div>
     <div class="keypad" role="group" aria-label="Unlock keypad">
       <button type="button" data-digit="1">1</button><button type="button" data-digit="2">2</button><button type="button" data-digit="3">3</button>
       <button type="button" data-digit="4">4</button><button type="button" data-digit="5">5</button><button type="button" data-digit="6">6</button>
