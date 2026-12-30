@@ -72,6 +72,30 @@ describe("web app manifest", () => {
     }
   });
 
+  it("installed-app icons are real, opaque PNGs at their declared sizes (no browser-icon fallback)", () => {
+    const pngInfo = (src: string) => {
+      const buf = readFileSync(publicFile(src));
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20), colorType: buf[25] };
+    };
+    // color type 2 = truecolor RGB with no alpha channel (fully opaque)
+    const declared: Array<[string, number]> = [
+      ["/icons/apple-touch-icon.png", 180],
+      ["/icons/icon-192.png", 192],
+      ["/icons/icon-512.png", 512],
+      ["/icons/icon-maskable-512.png", 512],
+    ];
+    for (const [src, size] of declared) {
+      const info = pngInfo(src);
+      expect([info.width, info.height]).toEqual([size, size]);
+      expect(info.colorType).toBe(2);
+    }
+    const rootRoute = readFileSync(join(root, "src/routes/__root.tsx"), "utf8");
+    expect(rootRoute).toContain('rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180"');
+    expect(rootRoute).toContain('href: "/icons/icon-192.png"');
+    expect(existsSync(publicFile("/favicon.ico"))).toBe(true);
+    expect(readFileSync(publicFile("/favicon.svg"), "utf8")).toContain("4184f3");
+  });
+
   it("has an offline fallback page wired into the service worker shell", () => {
     const offline = readFileSync(join(root, "public/offline.html"), "utf8");
     expect(offline).toContain("offline");
@@ -79,6 +103,6 @@ describe("web app manifest", () => {
     const sw = readFileSync(join(root, "public/sw.js"), "utf8");
     expect(sw).toContain('"/offline.html"');
     expect(sw).toContain('"navigate"');
-    expect(sw).toContain("storyboard-shell-v24");
+    expect(sw).toContain("storyboard-shell-v25");
   });
 });

@@ -1,7 +1,7 @@
 // Scylla service worker: app-shell caching for faster loads + offline
 // board restore (the pending snapshot in storyboard-sync-state.js carries
 // the user's stickies; this worker only caches static shell assets).
-const CACHE = "storyboard-shell-v24";
+const CACHE = "storyboard-shell-v25";
 const SHELL = [
     "/dashboard",
     "/board",
@@ -25,6 +25,7 @@ const SHELL = [
     "/offline.html",
     "/icons/icon-192.png",
     "/icons/icon-512.png",
+    "/icons/apple-touch-icon.png",
     "/images/bigogwe.jpg",
 ];
 
