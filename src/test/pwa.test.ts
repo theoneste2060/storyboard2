@@ -96,6 +96,32 @@ describe("web app manifest", () => {
     expect(readFileSync(publicFile("/favicon.svg"), "utf8")).toContain("4184f3");
   });
 
+  it("uses the S icon as the in-app logo, login/board brand, and animated page loader", () => {
+    const logo = readFileSync(join(root, "src/components/layout/logo.tsx"), "utf8");
+    expect(logo).toContain('src="/icons/icon-512.png"');
+    expect(logo).toContain("scylla-loader-mark");
+    expect(logo).toContain("scylla-loader-ring");
+    const shell = readFileSync(join(root, "src/components/layout/app-shell.tsx"), "utf8");
+    expect(shell).toContain("<LogoMark");
+    expect(shell).not.toContain("📌");
+    const login = readFileSync(join(root, "src/routes/login.tsx"), "utf8");
+    expect(login).toContain("<LogoMark");
+    const markup = readFileSync(join(root, "src/lib/storyboard-markup.html"), "utf8");
+    expect(markup).toContain('class="brand-mark" src="/icons/icon-192.png"');
+    expect(markup).toContain('class="login-logo" src="/icons/icon-192.png"');
+    expect(markup).not.toContain("📌 Scylla");
+    const styles = readFileSync(join(root, "src/styles.css"), "utf8");
+    expect(styles).toContain("@keyframes scylla-pop");
+    expect(styles).toContain("@keyframes scylla-ring");
+    expect(styles).toContain("prefers-reduced-motion");
+    const rootRoute = readFileSync(join(root, "src/routes/__root.tsx"), "utf8");
+    expect(rootRoute).toContain('id="app-boot-loader"');
+    expect(rootRoute).toContain('document.getElementById("app-boot-loader")');
+    const router = readFileSync(join(root, "src/router.tsx"), "utf8");
+    expect(router).toContain("defaultPendingComponent");
+    expect(router).toContain("AppLoader");
+  });
+
   it("has an offline fallback page wired into the service worker shell", () => {
     const offline = readFileSync(join(root, "public/offline.html"), "utf8");
     expect(offline).toContain("offline");

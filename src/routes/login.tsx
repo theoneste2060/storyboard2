@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { Lock } from "lucide-react";
 import { recordField } from "@/lib/dashboard";
+import { LogoMark } from "@/components/layout/logo";
 
 export const Route = createFileRoute("/login")({
   head: () => ({
@@ -100,7 +101,8 @@ function LoginPage() {
 
       <div className="relative z-10 w-full max-w-sm">
         <div className="text-center">
-          <p className="text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+          <LogoMark className="mx-auto size-16 shadow-xl shadow-black/30" />
+          <p className="mt-3 text-3xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
             Scylla
           </p>
           <p className="mt-1 text-sm text-white/90 drop-shadow-[0_1px_6px_rgba(0,0,0,0.5)]">

@@ -218,3 +218,32 @@
 .keypad-recovery-form button { display: block; width: 100%; margin-top: 14px; padding: 11px; border-radius: 9px; background: #1a73e8; color: #fff; cursor: pointer; }
 .keypad-recovery-form button:disabled { opacity: .6; cursor: wait; }
 .keypad-recovery-form a { text-decoration: underline; }
+
+/* Branded page loader: Scylla "S" mark pop-in, gentle bob, expanding ring. */
+@keyframes scylla-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  55% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes scylla-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes scylla-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+@keyframes scylla-dot {
+  0%, 60%, 100% { opacity: 0.25; }
+  30% { opacity: 1; }
+}
+.scylla-loader-mark {
+  animation: scylla-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, scylla-bob 1.6s ease-in-out 0.45s infinite;
+}
+.scylla-loader-ring { animation: scylla-ring 1.6s ease-out infinite; }
+.scylla-loader-dot { animation: scylla-dot 1.2s ease-in-out infinite; }
+#app-boot-loader { transition: opacity 0.3s ease; }
+#app-boot-loader.leaving { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .scylla-loader-mark, .scylla-loader-ring, .scylla-loader-dot { animation: none; }
+}

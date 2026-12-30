@@ -125,6 +125,41 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        {/* Boot splash: static branded loader shown on first paint; React
+            fades it out on mount (see RootComponent). Hidden without JS. */}
+        <noscript>
+          <style>{`#app-boot-loader{display:none}`}</style>
+        </noscript>
+        <div
+          id="app-boot-loader"
+          role="status"
+          aria-label="Loading your board"
+          className="fixed inset-0 z-[110] grid place-items-center bg-[#f8fafd]"
+        >
+          <div className="flex flex-col items-center gap-7">
+            <div className="relative">
+              <span
+                aria-hidden="true"
+                className="scylla-loader-ring absolute inset-0 rounded-[26px] border-2 border-[#1a73e8]/60"
+              />
+              <img
+                src="/icons/icon-512.png"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="scylla-loader-mark relative size-24 rounded-[26px] shadow-lg shadow-blue-600/25 select-none"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-lg font-semibold tracking-tight text-slate-700">Scylla</span>
+              <span className="flex gap-1" aria-hidden="true">
+                <span className="scylla-loader-dot size-1.5 rounded-full bg-[#1a73e8]" />
+                <span className="scylla-loader-dot size-1.5 rounded-full bg-[#1a73e8]" style={{ animationDelay: "0.2s" }} />
+                <span className="scylla-loader-dot size-1.5 rounded-full bg-[#1a73e8]" style={{ animationDelay: "0.4s" }} />
+              </span>
+            </div>
+          </div>
+        </div>
         {children}
         <Scripts />
       </body>
@@ -136,6 +171,15 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   useEffect(() => {
     registerServiceWorker();
+  }, []);
+
+  // Fade out the static boot splash once the app has mounted.
+  useEffect(() => {
+    const boot = document.getElementById("app-boot-loader");
+    if (!boot) return;
+    boot.classList.add("leaving");
+    const timer = window.setTimeout(() => boot.remove(), 320);
+    return () => window.clearTimeout(timer);
   }, []);
 
   return (

@@ -28,6 +28,7 @@ import {
 
 import { QuickCapture } from "@/components/layout/quick-capture";
 import { InstallAppButton, OfflineBanner } from "@/components/layout/pwa-install";
+import { LogoMark } from "@/components/layout/logo";
 import { ShellAccountLinks } from "@/components/layout/shell-account-links";
 import { ShellTagsSection } from "@/components/layout/shell-tags-section";
 import { AppDock, BrandSvg, ContactsLogo, CALENDAR_LOGO, DRIVE_LOGO, MESSAGES_LOGO, YOUTUBE_LOGO, navItemClass } from "@/components/layout/app-dock";
@@ -228,7 +229,7 @@ export function AppShell({
             {navOpen ? <X className="size-5" /> : <Menu className="size-5" />}
           </button>
           <Link to="/dashboard" className="flex shrink-0 items-center gap-2" aria-label="Scylla home">
-            <span aria-hidden="true" className="text-2xl">📌</span>
+            <LogoMark className="size-8 shrink-0" />
             <span className="hidden text-[22px] font-medium tracking-tight text-slate-700 xs:inline sm:inline">
               Scylla
             </span>

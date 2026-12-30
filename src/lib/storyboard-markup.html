@@ -4,6 +4,8 @@
   header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:#fff;color:#202124}
   header h1{font-size:19px;margin:0 12px 0 0}
   header h1 small{display:block;font-size:11px;color:#5f6368;font-weight:400}
+  header h1{display:flex;align-items:center;gap:7px}
+  header h1 .brand-mark{width:27px;height:27px;border-radius:7px;flex:none;box-shadow:0 1px 4px rgba(26,115,232,.35)}
   button{cursor:pointer;border:0;border-radius:999px;padding:8px 13px;font-size:14px;background:#1a73e8;color:#fff}
   button:hover{box-shadow:0 1px 2px rgba(60,64,67,.3)}
   button.ghost:hover{background:#e8eaed}
@@ -71,6 +73,8 @@
   .login-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#f8fafd;z-index:100;padding:16px}
   .login-overlay.open{display:flex}
   .login-card{background:transparent;padding:28px 26px;width:340px;max-width:94vw}
+  .login-card .login-logo{display:block;width:64px;height:64px;margin:0 auto 14px;border-radius:16px;box-shadow:0 8px 24px rgba(26,115,232,.35);animation:scyllaBob 1.8s ease-in-out infinite}
+  @keyframes scyllaBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
   .login-card h2{margin:0 0 4px;font-size:21px;color:#202124}
   .login-card p{margin:6px 0;color:#5f6368;font-size:13.5px}
   .login-card label{display:block;margin:12px 0 0;font-size:13px;color:#5f6368}
@@ -302,7 +306,7 @@
 </style>
 
 <header>
-  <h1>📌 Scylla<small>Plan · Organize · Achieve</small></h1>
+  <h1><img class="brand-mark" src="/icons/icon-192.png" alt="" aria-hidden="true"><span>Scylla<small>Plan · Organize · Achieve</small></span></h1>
   <button id="addBtn" data-tip="Add sticky" aria-label="Add sticky">➕</button>
   <button id="addImgBtn" class="ghost" data-tip="Add image" aria-label="Add image">🖼️</button>
   <button id="addTaskBtn" disabled data-tip="Tasks arrive with the Phase 1 schema (tags/tasks-lite)" aria-label="Add task">✓</button>
@@ -462,6 +466,7 @@
 
 <div class="login-overlay open" id="loginOverlay">
   <form class="login-card" id="loginForm">
+    <img class="login-logo" src="/icons/icon-192.png" alt="" aria-hidden="true">
     <div class="password-field">
       <input type="password" id="loginPass" aria-label="Password" required autocomplete="current-password">
       <button type="button" id="passwordToggle" class="password-toggle" aria-label="Show password" aria-pressed="false" aria-controls="loginPass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button>

@@ -1,6 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { AppLoader } from "./components/layout/logo";
 
 export const getRouter = () => {
   // One client per request: a module-level QueryClient leaks cached data between SSR requests.
@@ -19,6 +20,10 @@ export const getRouter = () => {
     scrollRestoration: () => false,
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
+    // Branded loader for slower route transitions (after a short grace period
+    // so fast navigations never flash it).
+    defaultPendingComponent: () => <AppLoader />,
+    defaultPendingMs: 800,
   });
 
   return router;
