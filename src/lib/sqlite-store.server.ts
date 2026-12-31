@@ -36,6 +36,8 @@ export type SqliteNoteUpsert = {
   deleted: boolean;
   updated_at: string;
   title: string;
+  pinned: boolean;
+  favorite: boolean;
 };
 
 export type SqliteMediaRow = {
@@ -106,6 +108,8 @@ CREATE TABLE IF NOT EXISTS notes (
   updated_at TEXT NOT NULL DEFAULT '',
   title TEXT NOT NULL DEFAULT '',
   version INTEGER NOT NULL DEFAULT 1,
+  pinned INTEGER NOT NULL DEFAULT 0,
+  favorite INTEGER NOT NULL DEFAULT 0,
   UNIQUE(user_id, client_key)
 );
 CREATE TABLE IF NOT EXISTS tags (
@@ -157,6 +161,8 @@ async function openDb(path: string): Promise<DatabaseSync> {
   const names = new Set(columns.map((c) => String(c['name'] ?? '')));
   if (!names.has('title')) db.exec("ALTER TABLE notes ADD COLUMN title TEXT NOT NULL DEFAULT ''");
   if (!names.has('version')) db.exec('ALTER TABLE notes ADD COLUMN version INTEGER NOT NULL DEFAULT 1');
+  if (!names.has('pinned')) db.exec('ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
+  if (!names.has('favorite')) db.exec('ALTER TABLE notes ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0');
   const userColumns = db.prepare('PRAGMA table_info(users)').all();
   const userNames = new Set(userColumns.map((c) => String(c['name'] ?? '')));
   if (!userNames.has('display_name')) db.exec("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''");
@@ -229,6 +235,8 @@ function rowToNote(row: Row): NoteRow {
     deleted: toBool(row['deleted']),
     title: toStr(row['title']),
     version: toNum(row['version']) || 1,
+    pinned: toBool(row['pinned']),
+    favorite: toBool(row['favorite']),
   };
 }
 
@@ -464,7 +472,7 @@ function withTransaction(db: DatabaseSync, fn: () => void): void {
 }
 
 const NOTE_SELECT =
-  'SELECT id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, title, version FROM notes';
+  'SELECT id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, title, version, pinned, favorite FROM notes';
 
 /** Fills each note's `tags` (names sorted) from note_tags. */
 async function attachTags(userId: string, notes: NoteRow[]): Promise<NoteRow[]> {
@@ -508,15 +516,16 @@ export async function upsertNotesWithVersions(
   for (const row of found) existing.set(toStr(row['client_key']), toNum(row['version']) || 1);
 
   const stmt = db.prepare(
-    `INSERT INTO notes (user_id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, updated_at, title, version)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO notes (user_id, client_key, x, y, w, align, valign, color, text, date, date_show, locked, image_media_id, drawing_media_id, audio_media_id, deleted, updated_at, title, version, pinned, favorite)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(user_id, client_key) DO UPDATE SET
        x = excluded.x, y = excluded.y, w = excluded.w, align = excluded.align,
        valign = excluded.valign, color = excluded.color, text = excluded.text,
        date = excluded.date, date_show = excluded.date_show, locked = excluded.locked,
        image_media_id = excluded.image_media_id, drawing_media_id = excluded.drawing_media_id,
        audio_media_id = excluded.audio_media_id, deleted = excluded.deleted,
-       updated_at = excluded.updated_at, title = excluded.title, version = excluded.version`,
+       updated_at = excluded.updated_at, title = excluded.title, version = excluded.version,
+       pinned = excluded.pinned, favorite = excluded.favorite`,
   );
   const conflicts: string[] = [];
   withTransaction(db, () => {
@@ -532,7 +541,7 @@ export async function upsertNotesWithVersions(
         r.user_id, r.client_key, r.x, r.y, r.w, r.align, r.valign, r.color, r.text,
         r.date, r.date_show ? 1 : 0, r.locked ? 1 : 0,
         r.image_media_id, r.drawing_media_id, r.audio_media_id,
-        r.deleted ? 1 : 0, r.updated_at, r.title, version,
+        r.deleted ? 1 : 0, r.updated_at, r.title, version, r.pinned ? 1 : 0, r.favorite ? 1 : 0,
       );
     }
   });

@@ -46,11 +46,10 @@ Do **not** paste secrets into chat and never add a service-role key.
 Reply **"schema applied"** (and "env supplied" once step 3 is done, without
 sending any values). The agent will then immediately:
 
-- wire `title` / `pinned` / `favorite` / `version` (+ per-note conflict check)
-  through the API, board and dashboard;
-- add workspace/board scoping (multi-board) and real `tags`/`note_tags` + tasks-lite;
+- ✅ already wired (pushed): `title`/`pinned`/`favorite`/`version` (+ per-note
+  conflict check) flow through the Supabase API with workspace/board stamps,
+  real `tags`/`note_tags` endpoints, and schema-detecting fallback — so the
+  migration lights up the moment it is applied, even before step 2;
 - run a real-login end-to-end test and the full backup/restore test against
-  Supabase, then tick the corresponding items in `docs/feature-checklist.md`.
-
-Until step 2 lands in `types.ts`, wiring these fields would break the strict
-typecheck — that is the only reason they are not coded yet.
+  Supabase staging, then tick the corresponding items in
+  `docs/feature-checklist.md`.

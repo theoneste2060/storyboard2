@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Database } from '@/integrations/supabase/types';
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr';
-import { fetchDeletedNotes, fetchNotes, normalizeNote, ownedMediaIds, searchNotesForUser, MEDIA_BUCKET, PAGES_STORE_CLIENT_KEY } from './storyboard';
+import { fetchDeletedNotes, fetchNotes, normalizeNote, ownedMediaIds, searchNotesForUser, MEDIA_BUCKET, PAGES_STORE_CLIENT_KEY, ensureDefaultWorkspaceBoard, fetchNoteVersions, upsertNoteRows, listSupabaseTags, getOrCreateSupabaseTag, deleteSupabaseTag, assignSupabaseTag, unassignSupabaseTag } from './storyboard';
 import { signupErrorMessage } from './signup-error';
 import { handleAssistant } from './assistant-api.server';
 
@@ -224,8 +224,7 @@ export async function storyboardApi(request: Request): Promise<Response> {
         try { JSON.parse(raw) } catch { return json({ error: 'Bad pages store' }, 400) }
         const row = normalizeNote({ client_key: PAGES_STORE_CLIENT_KEY, text: raw }, user.id, new Set<number>())
         if (!row) return json({ error: 'Bad pages store' }, 400)
-        const { error } = await supabase.from('notes').upsert(row, { onConflict: 'user_id,client_key' })
-        if (error) throw error
+        await upsertNoteRows(supabase, [row])
         return json({ data: 1, store: raw })
       }
       const { data, error } = await supabase.from('notes').select('text').eq('user_id', user.id).eq('client_key', PAGES_STORE_CLIENT_KEY).eq('deleted', false).maybeSingle()
@@ -233,12 +232,43 @@ export async function storyboardApi(request: Request): Promise<Response> {
       return json({ data: 1, store: data && typeof data.text === 'string' ? data.text : null })
     }
     if (url.pathname === '/api/tags' || url.pathname === '/api/tags/delete' || url.pathname === '/api/note-tags' || url.pathname === '/api/note-tags/remove') {
-      // Proper tags live in the Phase 1 schema (tags/note_tags) in Supabase
-      // mode; the SQLite fallback implements them today.
-      if (url.pathname === '/api/tags' && request.method === 'GET') return json({ data: 1, tags: [], storage: 'supabase' });
-      return json({ error: 'Tags are only available in local (SQLite) mode until the Phase 1 schema is applied.' }, 501);
+      // Phase 1 tags (tags/note_tags), workspace-scoped. Until the schema is
+      // applied in Lovable the helpers report unavailable and we keep the
+      // previous graceful behaviour (empty list on GET, 501 on writes).
+      const tagsUnavailable = () => json({ error: 'Tags are only available in local (SQLite) mode until the Phase 1 schema is applied.' }, 501);
+      if (url.pathname === '/api/tags' && request.method === 'GET') {
+        const tags = await listSupabaseTags(supabase, user.id);
+        return json({ data: 1, tags: tags ?? [], storage: 'supabase' });
+      }
+      if (url.pathname === '/api/tags' && request.method === 'POST') {
+        const name = typeof body['name'] === 'string' ? body['name'].trim().slice(0, 40) : '';
+        if (!name) return json({ error: 'Enter a tag name.' }, 400);
+        const scope = await ensureDefaultWorkspaceBoard(supabase, user.id);
+        if (!scope) return tagsUnavailable();
+        const tag = await getOrCreateSupabaseTag(supabase, user.id, scope.workspaceId, name);
+        if (!tag) return tagsUnavailable();
+        return json({ data: 1, tag: { id: tag.id, name: tag.name } });
+      }
+      if (url.pathname === '/api/tags/delete') {
+        const rawId = body['id'];
+        const id = typeof rawId === 'string' && rawId ? rawId : (typeof rawId === 'number' && Number.isFinite(rawId) ? String(rawId) : '');
+        if (!id) return json({ error: 'Bad tag id' }, 400);
+        const result = await deleteSupabaseTag(supabase, user.id, id);
+        if (result === 'unavailable') return tagsUnavailable();
+        if (result === 'missing') return json({ error: 'Tag not found' }, 404);
+        return json({ data: 1 });
+      }
+      const clientKey = typeof body['client_key'] === 'string' ? body['client_key'].slice(0, 100) : '';
+      const tagName = typeof body['tag'] === 'string' ? body['tag'].trim().slice(0, 40) : '';
+      if (!clientKey || !tagName) return json({ error: 'Bad tag assignment' }, 400);
+      const ok = url.pathname.endsWith('/remove')
+        ? await unassignSupabaseTag(supabase, user.id, clientKey, tagName)
+        : await assignSupabaseTag(supabase, user.id, clientKey, tagName);
+      if (!ok) return tagsUnavailable();
+      return json({ data: 1 });
     }
     if (url.pathname === '/api/storyboard') {
+      const storyboardConflicts: string[] = [];
       if (request.method === 'POST') {
         const input = Array.isArray(body['notes']) ? body['notes'].slice(0, 1000) : [];
         const deleted = Array.isArray(body['deleted']) ? body['deleted'].filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 100).slice(0, 1000) : [];
@@ -253,11 +283,39 @@ export async function storyboardApi(request: Request): Promise<Response> {
         }
         const rows = input.map(item => normalizeNote(item, user.id, owned)).filter(row => row !== null);
         if (rows.length) {
-          const { error } = await supabase.from('notes').upsert(rows, { onConflict: 'user_id,client_key' });
-          if (error) throw error;
+          // Optimistic concurrency (mirrors SQLite mode): clients echo the
+          // version they last saw; a stale base version means another device
+          // saved first — skip the overwrite and report the conflict. When
+          // the Phase 1 schema is absent (versions unavailable) we fall back
+          // to the plain upsert, exactly like pre-schema behaviour.
+          const baseVersions = new Map<string, number>();
+          for (const item of input) {
+            if (!item || typeof item !== 'object') continue;
+            const key = Reflect.get(item, 'client_key');
+            const ver = Number(Reflect.get(item, 'version'));
+            if (typeof key === 'string' && Number.isFinite(ver) && ver > 0) baseVersions.set(key, Math.floor(ver));
+          }
+          const currentVersions = await fetchNoteVersions(supabase, user.id, rows.map(r => r.client_key));
+          if (currentVersions) {
+            const scope = await ensureDefaultWorkspaceBoard(supabase, user.id);
+            const accepted: object[] = [];
+            for (const row of rows) {
+              const current = currentVersions.get(row.client_key);
+              const base = baseVersions.get(row.client_key) ?? 0;
+              if (current !== undefined && base > 0 && base !== current) {
+                storyboardConflicts.push(row.client_key);
+                continue;
+              }
+              accepted.push({ ...row, version: current === undefined ? 1 : current + 1, ...(scope ? { workspace_id: scope.workspaceId, board_id: scope.boardId } : {}) });
+            }
+            if (accepted.length) await upsertNoteRows(supabase, accepted);
+          } else {
+            await upsertNoteRows(supabase, rows);
+          }
         }
       }
-      return json({ data: 1, notes: await fetchNotes(supabase, user.id) });
+      const storyboardNotes = await fetchNotes(supabase, user.id);
+      return json(storyboardConflicts.length > 0 ? { data: 1, notes: storyboardNotes, conflicts: storyboardConflicts } : { data: 1, notes: storyboardNotes });
     }
     if (url.pathname === '/api/media/upload') {
       const imageMimes = ['image/png','image/jpeg','image/webp','image/gif','image/bmp','image/avif'];

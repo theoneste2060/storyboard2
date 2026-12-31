@@ -60,7 +60,7 @@ it('upserts the hidden pages-store row on POST', async () => {
   expect(response.status).toBe(200);
   expect(query.upsert).toHaveBeenCalledTimes(1);
   const firstCall = query.upsert.mock.calls[0];
-  expect(firstCall?.[0]).toMatchObject({ user_id: 'owner', client_key: '__scylla_pages_store__', text: STORE_RAW });
+  expect(firstCall?.[0]).toMatchObject([{ user_id: 'owner', client_key: '__scylla_pages_store__', text: STORE_RAW }]);
   expect(firstCall?.[1]).toEqual({ onConflict: 'user_id,client_key' });
 });
 

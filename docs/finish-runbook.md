@@ -9,7 +9,7 @@ copy-paste action of a few minutes, in order.
 
 | # | Checklist item | Agent-side state | Owner action left |
 |---|---|---|---|
-| 1 | Phase 1 schema in Lovable | ✅ SQL written, paste-ready (`docs/phase-1-schema.sql`) | Paste + run in Lovable (~3 min) |
+| 1 | Phase 1 schema in Lovable | ✅ SQL paste-ready (`docs/phase-1-schema.sql`) + app code wired & pushed (schema-detecting fallback) | Paste + run in Lovable (~3 min) if not yet applied |
 | 2 | Staging `.env` + real-login test | ✅ Template ready (`.env.example`); login flow proven end-to-end in SQLite mode | Fill values from Lovable (~2 min) |
 | 3 | Full backup + restore vs real Supabase | ✅ Mechanism proven by round-trip on fresh DBs (below); same client export/import works against Supabase | Re-run against staging once #1+#2 done (agent does this) |
 | 4 | Collaboration / sharing | 📋 Decision recorded: deliberately out of V1 (see §4) | None — revisit for Phase 2 |
@@ -29,7 +29,9 @@ copy-paste action of a few minutes, in order.
    `notes_without_workspace = 0`, `notes_without_board = 0`,
    `default_boards = 1` for every owner, `notes_with_image` unchanged, and
    (if you ran `text_hash` before) an identical hash.
-4. Let Lovable regenerate Supabase types and sync to GitHub. Done when
+4. Let Lovable regenerate Supabase types and sync to GitHub (recommended so
+   `types.ts` stays truthful; the app code already detects the schema at
+   runtime, so this is not required for data to flow). Done when
    `src/integrations/supabase/types.ts` contains `boards`, `workspaces`,
    `tags`, `note_tags`, `tasks` and the new `notes` columns.
 
@@ -48,18 +50,18 @@ sessions (`.env*` is gitignored).
 Then reply **"schema applied"** (and "env supplied" when step 2 is done,
 without sending values).
 
-## 3. What the agent does next, immediately
+## 3. Agent wiring — DONE (pushed); staging tests next
 
-1. **Wire Supabase mode to the new schema** (the seams already exist):
-   - `src/lib/storyboard.ts`: add `title, pinned, favorite, version,
-     workspace_id, board_id` to `NOTE_COLUMNS`; extend `normalizeNote` to
-     carry `title` (≤200 chars), `pinned`, `favorite`, and echo base
-     `version` for optimistic concurrency — mirroring SQLite mode's
-     `upsertNotesWithVersions` (`serializeNote` already passes
-     title/version/tags through when present).
-   - `src/lib/storyboard-api.server.ts`: replace the `/api/tags` +
-     `/api/note-tags` 501 stubs with real `tags`/`note_tags` queries scoped
-     to the user's default workspace.
+1. ✅ **Supabase mode wired to the Phase 1 schema** (landed in git): note
+   selects return title/pinned/favorite/version/workspace/board via `*`
+   during the transition, `normalizeNote` carries title/pin/favourite,
+   POST /api/storyboard applies optimistic-concurrency version checks +
+   stamps default workspace/board, `/api/tags` + `/api/note-tags` are real
+   implementations, and tag names ride along on every note fetch. Until the
+   SQL is applied, writes retry with legacy columns only — production works
+   either way and lights up the moment the migration lands. SQLite mode
+   gained matching pinned/favorite columns; parity verified end-to-end
+   (create/toggle/version/tags) plus Vitest 265/265, lint 0/0, build OK.
 2. **Real-login end-to-end test** against staging: signup → login → board
    unlock → wrong-password rejection → password change.
 3. **Backup/restore against real Supabase**: same protocol proven locally
