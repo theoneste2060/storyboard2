@@ -5,6 +5,10 @@ Status checked 2026-12-29: `src/integrations/supabase/types.ts` still only has
 workspace. The features below stay blocked until steps 1–3 are done. Takes
 ~10 minutes in Lovable.
 
+**Fast path:** `docs/finish-runbook.md` — paste-ready SQL is
+`docs/phase-1-schema.sql` (single block between the PASTE markers, with
+verification queries). This file remains the detailed reference.
+
 ## 1. Apply the migration in Lovable
 
 The SQL is ready-made in `docs/phase-1-schema-proposal.md` (§ "SQL to apply",

@@ -12,8 +12,8 @@
 - [x] CI workflow file added (typecheck/lint/test/build) — not yet run on GitHub
 - [x] Bun lockfile canonical; audit `package-lock.json` removed
 - [x] CI first green run on GitHub (runs for `51516be` and `01dfb5f` both completed success)
-- [ ] Phase 1 schema applied in Lovable (workspaces/boards/tags/tasks + note title/pin/favourite/version) — owner action
-- [ ] Staging `.env` supplied + real-login end-to-end test — owner action
+- [ ] Phase 1 schema applied in Lovable (workspaces/boards/tags/tasks + note title/pin/favourite/version) — owner action; paste-ready SQL in `docs/phase-1-schema.sql`, steps in `docs/finish-runbook.md` §1
+- [ ] Staging `.env` supplied + real-login end-to-end test — owner action; template `.env.example`, runbook §2–§3 (login flow proven end-to-end in SQLite mode)
 - [x] Commit the Phase 1 working tree and push to GitHub (`51516be` via SSH key `storyboard-sandbox-test`)
 
 ## Freeform board — original stickies preserved — 9/9
@@ -63,7 +63,7 @@
 - [x] Origin check, body/media/text/note caps on the API (pre-existing, retained)
 - [x] Owner-only RLS on notes/media (pre-existing schema)
 - [x] Per-note version conflict handling — every note carries a `version` (SQLite mode today; Supabase adds the column with Phase 1): saves echo the version last seen, a stale base version is skipped server-side and reported in a `conflicts` array instead of overwriting, and the saving client adopts the newer server copy with a notice (board status line / dashboard banner)
-- [ ] Full backup + restore tested against real Supabase (export + import built & browser-verified with mocked API; backup round-trip now also preserves title/tags/version; real restore pending staging env)
+- [ ] Full backup + restore tested against real Supabase (export + import built & browser-verified with mocked API; SQLite-mode round-trip re-verified 2026-12-29 across two fresh DBs — text/title/tags/positions/pages identical, stale-version writes conflict; real restore pending staging env, runbook §3.3/§6)
 - [x] Undo last delete on the board (Ctrl+Z)
 - [x] Undo text edits on the board (Ctrl+Z; snapshot-diff tracker — browser-verified focused and post-sync)
 - [x] SQLite fallback DB — when Supabase env is absent (or `SCYLLA_DB_MODE=sqlite`), the whole API runs on a local SQLite file (`node:sqlite`, `SCYLLA_SQLITE_PATH`, default `./data/scylla.sqlite3`): users/sessions/notes/media tables mirroring the Supabase schema, PBKDF2 password hashing, server-side sessions; notes/search/trash/pages-store/media uploads (files under `SCYLLA_MEDIA_DIR`) all work with zero Supabase config. Verified end-to-end with no Supabase anywhere: a 19-case browser sweep (auth, board, compose, quick capture, kanban, uploads, backup export/import, journal, flashcards, contacts, pages, search, archive, calendar) plus an 11-case feature pass. Supabase remains primary when configured; the fallback is dormant in the Cloudflare build
@@ -104,7 +104,7 @@
 - [x] Knowledge-graph-lite: hashtag mind map on the board (full graph needs link fields)
 - [x] Story-Board AI assistant — Ask-my-board panel (`/dashboard?view=assistant`, top-bar Story AI button + board ✨): on-device semantic search (Transformers.js embeddings, content-hash cache, keyword fallback) ranks stickies locally, then an optional free-tier LLM (Groq/Gemini/OpenRouter, server-held key via env) answers with cited sources; without a key it degrades to search-only
 - [x] Journal / memory archive — dedicated Journal page (`/dashboard?view=journal`, in the dock + Apps sidebar): one dated entry per day saved as a `📔 Journal — YYYY-MM-DD` + `journal:` marker sticky (prompts seeded; edits update the same sticky), entries from the board's 📔 Journal template recognised too, month-by-month memory archive, and an "On this day" resurfacing strip for same-day entries from earlier years
-- [ ] Collaboration, sharing, invites (by design: private single-user V1)
+- [ ] Collaboration, sharing, invites (by design: private single-user V1 — decision recorded with Phase-2 sketch in `docs/finish-runbook.md` §4)
 
 ## Google-app dashboard & cross-app tags (new request) — 10/10
 
@@ -130,5 +130,5 @@
 - [x] TypeScript strict clean (`tsc --noEmit`)
 - [x] oxlint clean on all changed files
 - [x] Production build passes; preview verified HTTP 200 on `/` and `/dashboard`
-- [ ] Published-site verification on Lovable (needs schema/env + publish)
+- [ ] Published-site verification on Lovable (needs schema/env + publish; checklist ready in `docs/finish-runbook.md` §5)
 - [x] ESLint consolidated: Prettier plugin removed (0 errors, 6 pre-existing fast-refresh warnings in shadcn files)
