@@ -2,7 +2,7 @@
 // counts, create/rename/delete) and the per-sticky "Page" select in each
 // note footer. State itself lives in createPagesStore (storyboard-text-tools.js);
 // this module only owns DOM wiring, split out to respect the 600-line lint.
-import { MAIN_PAGE_ID } from "./storyboard-text-tools.js";
+import { MAIN_PAGE_ID, parseBackupJson, sanitizePagesState } from "./storyboard-text-tools.js";
 
 export function createNotePageSelect(note, pagesState, onAssign) {
     const wrap = document.createElement("div");
@@ -133,4 +133,21 @@ export function initializeBoardPages({ $, pagesStore, getNotes, apply, setStatus
         updatePageSelect: updatePageSelect,
         invalidate: function () { signature = null; },
     };
+}
+
+/** Full backup bundle: notes plus the optional embedded pages store written
+ * by Export, so Import can restore pages too. Null for notes-only backups. */
+export function parseBackupBundle(text) {
+    const notes = parseBackupJson(text);
+    let pagesStore = null;
+    try {
+        const data = JSON.parse(text);
+        const raw = data && !Array.isArray(data) ? (data.pagesStore || data.pages_store || (Array.isArray(data.pages) && data.assignments && typeof data.assignments === "object" ? { pages: data.pages, assignments: data.assignments } : null)) : null;
+        if (raw) {
+            pagesStore = sanitizePagesState(raw);
+            const keys = new Set(notes.map(function (n) { return n.client_key; }));
+            Object.keys(pagesStore.assignments).forEach(function (key) { if (!keys.has(key)) delete pagesStore.assignments[key]; });
+        }
+    } catch { /* notes-only backup */ }
+    return { notes: notes, pagesStore: pagesStore };
 }

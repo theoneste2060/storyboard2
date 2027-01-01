@@ -3,8 +3,8 @@
 // text-convention tasks/dates/#hashtags), Ctrl+K search and filter pills over
 // loaded notes, zoom + background controls, JSON export/import, templates,
 // fullscreen, undo (delete + text edits) over real counts/dates.
-import { initializeBoardPages } from './storyboard-pages.js';
-import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseBackupJson, parseTask, stripArchivedMarker, isArchivedNote, stripMediaTextBlock } from './storyboard-text-tools.js';
+import { initializeBoardPages, parseBackupBundle } from './storyboard-pages.js';
+import { BOARD_TEMPLATES, buildMindMap, createPagesStore, createUndoTracker, extractHashtags, groupNotesByDate, kanbanColumns, parseTask, stripArchivedMarker, isArchivedNote, stripMediaTextBlock } from './storyboard-text-tools.js';
 import { createCalendarView } from './storyboard-calendar.js';
 import { createKanbanDrag } from './storyboard-kanban-dnd.js';
 export { BOARD_TEMPLATES, buildCalendarGrid, buildDayAgenda, buildMindMap, buildWeekGrid, buildYearGrid, createPagesStore, createUndoTracker, diffTextEdits, extractHashtags, groupNotesByDate, kanbanColumns, MAIN_PAGE_ID, noteHashtags, parseBackupJson, parseDueDate, parseTask, sanitizePagesState, shiftDate, shiftMonth, shiftYear, textEditUndoEntry, nextRecurrenceDate, parseRecurrence, recurrenceLabel, recurrenceSpawnText, toggleTaskText, upcomingTasks, archiveNoteText, hasMediaText, isArchivedNote, journalEntryText, parseJournalNote, stripArchivedMarker, toggleArchivedText, unarchiveNoteText, parseMediaText, stripMediaTextBlock, withMediaText, recurrenceSpawnForCompletion } from './storyboard-text-tools.js';
@@ -430,14 +430,14 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
     }
     function exportJson() {
         const notes = getNotes() || [];
-        const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), notes: notes }, null, 2)], { type: "application/json" });
+        const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), notes: notes, pagesStore: pagesStore.getState() }, null, 2)], { type: "application/json" });
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = "scylla-export.json";
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
         if (setStatus)
-            setStatus("● Exported " + notes.length + " stickie" + (notes.length === 1 ? "" : "s") + " as JSON ✓");
+            setStatus("● Exported " + notes.length + " stickie" + (notes.length === 1 ? "" : "s") + (pagesStore.getState().pages.length > 1 ? " + " + pagesStore.getState().pages.length + " pages" : "") + " as JSON ✓");
     }
 
     document.querySelectorAll(".view-tab").forEach(function (tab) {
@@ -508,11 +508,13 @@ export function initializeBoardChrome({ $, getNotes, board, boardWrap, noteImgSr
             if (!file || !onImportBackup)
                 return;
             try {
-                const parsed = parseBackupJson(await file.text());
-                if (confirm("Replace the current board with " + parsed.length + " stickies from this backup?")) {
+                const bundle = parseBackupBundle(await file.text());
+                const parsed = bundle.notes;
+                if (confirm("Replace the current board with " + parsed.length + " stickies from this backup?" + (bundle.pagesStore ? " Its pages will be restored too." : ""))) {
                     onImportBackup(parsed);
+                    if (bundle.pagesStore) { pagesStore.replace(bundle.pagesStore); if (onPagesChanged) onPagesChanged(); }
                     if (setStatus)
-                        setStatus("● Imported " + parsed.length + " stickies ✓");
+                        setStatus("● Imported " + parsed.length + " stickies" + (bundle.pagesStore ? " + " + bundle.pagesStore.pages.length + " pages" : "") + " ✓");
                 }
             } catch (e) {
                 if (setStatus)

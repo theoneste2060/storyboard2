@@ -446,6 +446,7 @@ export function createPagesStore(storage, storageKey = PAGES_STORAGE_KEY) {
     function hasPage(id) { return state.pages.some(function (pg) { return pg.id === id; }); }
     return {
         getState: function () { return state; },
+        replace: function (value) { state = sanitizePagesState(value); if (activeId && !hasPage(activeId)) activeId = ""; save(); try { window.dispatchEvent(new Event("scylla:pages-synced")); } catch { /* non-browser */ } return state; },
         getActiveId: function () { return activeId; },
         setActiveId: function (id) { activeId = id && hasPage(id) ? id : ""; return activeId; },
         hasPage: hasPage,

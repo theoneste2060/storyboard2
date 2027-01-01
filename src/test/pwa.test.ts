@@ -129,6 +129,6 @@ describe("web app manifest", () => {
     const sw = readFileSync(join(root, "public/sw.js"), "utf8");
     expect(sw).toContain('"/offline.html"');
     expect(sw).toContain('"navigate"');
-    expect(sw).toContain("storyboard-shell-v28");
+    expect(sw).toContain("storyboard-shell-v29");
   });
 });

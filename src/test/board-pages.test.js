@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   createPagesStore,
   MAIN_PAGE_ID,
+  parseBackupJson,
   sanitizePageName,
   sanitizePagesState,
 } from "../../public/storyboard-text-tools.js";
+import { parseBackupBundle } from "../../public/storyboard-pages.js";
 
 function memStorage() {
   const map = new Map();
@@ -131,5 +133,40 @@ describe("board pages store", () => {
     expect(clean.assignments).toEqual({ a: "p2" });
     expect(sanitizePagesState(null).pages).toEqual([{ id: "main", name: "Main" }]);
     expect(sanitizePagesState(undefined).assignments).toEqual({});
+  });
+
+  it("parseBackupBundle returns notes plus a sanitized pages store filtered to imported keys", () => {
+    const text = JSON.stringify({
+      notes: [
+        { client_key: "a", text: "hi" },
+        { client_key: "b", text: "yo" },
+      ],
+      pagesStore: {
+        pages: [
+          { id: "main", name: "Main" },
+          { id: "p1", name: "Work", folder: "Business" },
+        ],
+        assignments: { a: "p1", b: "main", ghost: "p1", c: "nope" },
+      },
+    });
+    const bundle = parseBackupBundle(text);
+    expect(bundle.notes).toHaveLength(2);
+    expect(bundle.pagesStore.pages.map((pg) => pg.id)).toEqual(["main", "p1"]);
+    expect(bundle.pagesStore.assignments).toEqual({ a: "p1" });
+    expect(parseBackupJson(text)).toHaveLength(2);
+  });
+
+  it("parseBackupBundle returns a null pages store for notes-only backups", () => {
+    const bundle = parseBackupBundle(JSON.stringify([{ client_key: "a", text: "x" }]));
+    expect(bundle.notes).toHaveLength(1);
+    expect(bundle.pagesStore).toBeNull();
+  });
+
+  it("pages store replace() swaps in imported pages and assignments", () => {
+    const store = createPagesStore(memStorage());
+    store.replace({ pages: [{ id: "p1", name: "Work" }], assignments: { a: "p1" } });
+    expect(store.getState().pages.map((pg) => pg.id)).toEqual(["main", "p1"]);
+    expect(store.notePageId("a")).toBe("p1");
+    expect(store.notePageId("zzz")).toBe(MAIN_PAGE_ID);
   });
 });
