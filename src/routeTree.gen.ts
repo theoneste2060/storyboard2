@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BoardRouteImport } from './routes/board'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as LogoutRouteImport } from './routes/logout'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ApiAssistantRouteImport } from './routes/api/assistant'
 import { Route as ApiMeRouteImport } from './routes/api/me'
@@ -57,6 +58,11 @@ const DashboardRoute = DashboardRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LogoutRoute = LogoutRouteImport.update({
+  id: '/logout',
+  path: '/logout',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
@@ -190,6 +196,7 @@ export interface FileRoutesByFullPath {
   '/board': typeof BoardRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/assistant': typeof ApiAssistantRoute
   '/api/me': typeof ApiMeRoute
@@ -221,6 +228,7 @@ export interface FileRoutesByTo {
   '/board': typeof BoardRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/assistant': typeof ApiAssistantRoute
   '/api/me': typeof ApiMeRoute
@@ -253,6 +261,7 @@ export interface FileRoutesById {
   '/board': typeof BoardRoute
   '/dashboard': typeof DashboardRoute
   '/login': typeof LoginRoute
+  '/logout': typeof LogoutRoute
   '/reset-password': typeof ResetPasswordRoute
   '/api/assistant': typeof ApiAssistantRoute
   '/api/me': typeof ApiMeRoute
@@ -286,6 +295,7 @@ export interface FileRouteTypes {
     | '/board'
     | '/dashboard'
     | '/login'
+    | '/logout'
     | '/reset-password'
     | '/api/assistant'
     | '/api/me'
@@ -317,6 +327,7 @@ export interface FileRouteTypes {
     | '/board'
     | '/dashboard'
     | '/login'
+    | '/logout'
     | '/reset-password'
     | '/api/assistant'
     | '/api/me'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/board'
     | '/dashboard'
     | '/login'
+    | '/logout'
     | '/reset-password'
     | '/api/assistant'
     | '/api/me'
@@ -380,6 +392,7 @@ export interface RootRouteChildren {
   BoardRoute: typeof BoardRoute
   DashboardRoute: typeof DashboardRoute
   LoginRoute: typeof LoginRoute
+  LogoutRoute: typeof LogoutRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   ApiAssistantRoute: typeof ApiAssistantRoute
   ApiMeRoute: typeof ApiMeRoute
@@ -432,6 +445,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/logout': {
+      id: '/logout'
+      path: '/logout'
+      fullPath: '/logout'
+      preLoaderRoute: typeof LogoutRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reset-password': {
@@ -652,6 +672,7 @@ const rootRouteChildren: RootRouteChildren = {
   BoardRoute: BoardRoute,
   DashboardRoute: DashboardRoute,
   LoginRoute: LoginRoute,
+  LogoutRoute: LogoutRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   ApiAssistantRoute: ApiAssistantRoute,
   ApiMeRoute: ApiMeRoute,

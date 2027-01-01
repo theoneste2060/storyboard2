@@ -22,4 +22,12 @@ describe("App routing", () => {
 
     expect(matches.at(-1)?.routeId).toBe("/board");
   });
+
+  it("serves the sign-out page at /logout instead of falling back to not found", () => {
+    const router = createRouter({ routeTree, context: { queryClient: new QueryClient() } });
+
+    const matches = router.matchRoutes("/logout");
+
+    expect(matches.at(-1)?.routeId).toBe("/logout");
+  });
 });
