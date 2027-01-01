@@ -1,4 +1,4 @@
-/** Profile link + Log out, shown in the shell's Private workspace card when
+/** Profile link + Sign out, shown in the shell's Private workspace card when
  * signed in (avatar + display name when the profile has them). Extracted to
  * keep app-shell.tsx under the line cap. */
 export function ShellAccountLinks({
@@ -38,7 +38,7 @@ export function ShellAccountLinks({
         }}
         className="mt-1 block text-sm font-medium text-blue-700 hover:underline"
       >
-        Log out
+        Sign out
       </button>
     </>
   );

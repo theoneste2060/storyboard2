@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowLeft, KeyRound, Monitor, ShieldCheck, User } from "lucide-react";
+import { ArrowLeft, KeyRound, LogOut, Monitor, ShieldCheck, User } from "lucide-react";
 import { recordField } from "@/lib/dashboard";
 import { uploadScyllaFile } from "@/lib/dashboard-create";
 
@@ -77,9 +77,9 @@ const inputClass =
 
 /**
  * Profile & security page (`/dashboard?view=account`): profile (display
- * name + avatar, both DB modes), change password (both modes), and active
- * sessions (SQLite mode lists them; Supabase mode returns an empty list —
- * shown as an explanatory note).
+ * name + avatar, both DB modes), change password (both modes), a universal
+ * Sign out button (both modes), and active sessions (SQLite mode lists
+ * them; Supabase mode returns an empty list — shown as an explanatory note).
  */
 export function AccountView({
   email,
@@ -98,6 +98,7 @@ export function AccountView({
   const [notice, setNotice] = useState<string | null>(null);
   const [sessions, setSessions] = useState<SessionRow[] | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
   const [profile, setProfile] = useState<ProfileRow | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [profileBusy, setProfileBusy] = useState(false);
@@ -258,6 +259,17 @@ export function AccountView({
     }
   }
 
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    try {
+      await fetch("/api/auth/logout", { method: "POST", credentials: "include" });
+    } catch {
+      /* redirect anyway — the server session cookie may already be gone */
+    }
+    window.location.href = "/login";
+  }
+
   return (
     <section aria-label="Account and security" className="mx-auto max-w-xl">
       <button
@@ -274,6 +286,21 @@ export function AccountView({
         Signed in as <span className="font-medium text-slate-700">{email ?? "your account"}</span> — this
         password protects your dashboard, board and files.
       </p>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
+        <p className="text-sm text-slate-600">
+          <span className="font-medium text-slate-800">Done here?</span> Sign out to protect your board on
+          this device.
+        </p>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          disabled={signingOut}
+          className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-700 disabled:opacity-60"
+        >
+          <LogOut className="size-4" aria-hidden="true" />
+          {signingOut ? "Signing out…" : "Sign out"}
+        </button>
+      </div>
 
       <div className="mt-5 rounded-2xl border border-slate-200 bg-white p-5">
         <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">

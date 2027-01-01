@@ -561,7 +561,7 @@ $("logoutBtn").addEventListener("click", function () {
         saveLocal();
         showLogin();
         return null;
-    }).catch(function () { setStatus("Could not log out. Retry.", true); });
+    }).catch(function () { setStatus("Could not sign out. Retry.", true); });
 });
 $("addBtn").addEventListener("click", function () { addNote(); });
 /* ---------- init ---------- */
